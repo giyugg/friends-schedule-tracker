@@ -50,6 +50,9 @@ interface AdminDashboardProps {
   profileRequests: ProfileChangeRequestWithUser[];
   requestsMigrationRequired?: boolean;
   hasServiceRoleKey: boolean;
+  lastSignInByUserId: Record<string, string | null>;
+  lastSignInAvailable: boolean;
+  serverNowMs: number;
   initialTab?: AdminTab;
 }
 
@@ -64,6 +67,9 @@ export function AdminDashboard({
   profileRequests,
   requestsMigrationRequired = false,
   hasServiceRoleKey,
+  lastSignInByUserId,
+  lastSignInAvailable,
+  serverNowMs,
   initialTab,
 }: AdminDashboardProps) {
   const searchParams = useSearchParams();
@@ -189,6 +195,9 @@ export function AdminDashboard({
           profiles={profiles}
           sections={sections}
           hasServiceRoleKey={hasServiceRoleKey}
+          lastSignInByUserId={lastSignInByUserId}
+          lastSignInAvailable={lastSignInAvailable}
+          serverNowMs={serverNowMs}
           isPending={isPending}
           runAction={runAction}
         />

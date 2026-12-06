@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowUpDown,
   Check,
+  Clock,
   Copy,
   KeyRound,
   Loader2,
@@ -32,6 +34,13 @@ import {
   type CollegeSectionGroup,
   type SectionAcademicInfo,
 } from "@/lib/academic-catalog";
+import {
+  compareAccountsBySort,
+  formatExactManilaTimestamp,
+  formatRelativeLastSignIn,
+  getSignInRecencyTone,
+  type AccountSortMode,
+} from "@/lib/account-activity-utils";
 import type {
   Profile,
   SectionWithMembers,
@@ -179,6 +188,7 @@ function CollegeSectionPicker({
 
 interface EnrichedAccountItem {
   profile: Profile;
+  lastSignInAt: string | null;
   sections: {
     section: SectionWithMembers;
     academic: SectionAcademicInfo;
@@ -194,6 +204,9 @@ interface AccountsTabProps {
   profiles: Profile[];
   sections: SectionWithMembers[];
   hasServiceRoleKey: boolean;
+  lastSignInByUserId: Record<string, string | null>;
+  lastSignInAvailable: boolean;
+  serverNowMs: number;
   isPending: boolean;
   runAction: (fn: () => Promise<ActionResult>) => void;
 }
@@ -204,6 +217,9 @@ export function AccountsTab({
   profiles,
   sections,
   hasServiceRoleKey,
+  lastSignInByUserId,
+  lastSignInAvailable,
+  serverNowMs,
   isPending,
   runAction,
 }: AccountsTabProps) {
@@ -218,6 +234,18 @@ export function AccountsTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [accountCollegeFilter, setAccountCollegeFilter] =
     useState<string>("all");
+  const [sortMode, setSortMode] = useState<AccountSortMode>("name");
+  const [clientNowMs, setClientNowMs] = useState<number | null>(null);
+  const nowMs =
+    clientNowMs !== null ? Math.max(clientNowMs, serverNowMs) : serverNowMs;
+
+  useEffect(() => {
+    if (!lastSignInAvailable) return;
+    const intervalId = setInterval(() => {
+      setClientNowMs(Date.now());
+    }, 60_000);
+    return () => clearInterval(intervalId);
+  }, [lastSignInAvailable]);
 
   const [resetUserId, setResetUserId] = useState<string | null>(null);
   const [resetTempPass, setResetTempPass] = useState("");
@@ -298,13 +326,14 @@ export function AccountsTab({
 
       return {
         profile,
+        lastSignInAt: lastSignInByUserId[profile.id] ?? null,
         sections: detailed,
         colleges,
         hasLegacySection,
         searchIndex: tokens.join(" ").toLowerCase(),
       };
     });
-  }, [profiles, sections]);
+  }, [profiles, sections, lastSignInByUserId]);
 
   const filterSummary = useMemo(() => {
     const collegeAccountCounts = new Map<string, number>();
@@ -357,10 +386,14 @@ export function AccountsTab({
       : "all";
   }, [accountCollegeFilter, activeSemester, filterSummary]);
 
+  const effectiveSortMode: AccountSortMode = lastSignInAvailable
+    ? sortMode
+    : "name";
+
   const filteredAccounts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    return enrichedAccounts.filter((item) => {
+    const filtered = enrichedAccounts.filter((item) => {
       if (effectiveCollegeFilter === "unassigned") {
         if (item.sections.length > 0) return false;
       } else if (effectiveCollegeFilter === UNASSIGNED_COLLEGE_GROUP_KEY) {
@@ -377,7 +410,26 @@ export function AccountsTab({
 
       return true;
     });
-  }, [enrichedAccounts, effectiveCollegeFilter, searchQuery]);
+
+    return filtered.sort((a, b) =>
+      compareAccountsBySort(
+        {
+          displayName: a.profile.display_name,
+          lastSignInAt: a.lastSignInAt,
+        },
+        {
+          displayName: b.profile.display_name,
+          lastSignInAt: b.lastSignInAt,
+        },
+        effectiveSortMode
+      )
+    );
+  }, [
+    enrichedAccounts,
+    effectiveCollegeFilter,
+    searchQuery,
+    effectiveSortMode,
+  ]);
 
   const hasFilterControls =
     Boolean(activeSemester) &&
@@ -564,27 +616,49 @@ export function AccountsTab({
           )}
         </div>
 
-        {/* Search & College Filter Controls */}
+        {/* Search, Sort & College Filter Controls */}
         {profiles.length > 0 && (
           <div className="space-y-2.5">
-            <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, email, college, or section…"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-9 pr-8 py-2 text-base sm:text-sm outline-none focus:border-slate-400 dark:focus:border-slate-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  title="Clear search"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by name, email, college, or section…"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-9 pr-8 py-2 text-base sm:text-sm outline-none focus:border-slate-400 dark:focus:border-slate-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    title="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {lastSignInAvailable && (
+                <div className="relative sm:w-52 shrink-0">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    aria-label="Sort accounts"
+                    value={effectiveSortMode}
+                    onChange={(e) =>
+                      setSortMode(e.target.value as AccountSortMode)
+                    }
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-8 pr-3 py-2 text-base sm:text-sm outline-none focus:border-slate-400 dark:focus:border-slate-500 cursor-pointer"
+                  >
+                    <option value="name">Sort: Name (A–Z)</option>
+                    <option value="recent">Sort: Recently active</option>
+                    <option value="least_recent">
+                      Sort: Least recently active
+                    </option>
+                  </select>
+                </div>
               )}
             </div>
 
@@ -741,6 +815,47 @@ export function AccountsTab({
                       <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {p.email}
                       </div>
+                      {lastSignInAvailable && (() => {
+                        const tone = getSignInRecencyTone(
+                          item.lastSignInAt,
+                          nowMs
+                        );
+                        const relativeLabel = formatRelativeLastSignIn(
+                          item.lastSignInAt,
+                          nowMs
+                        );
+                        const exactTitle = formatExactManilaTimestamp(
+                          item.lastSignInAt
+                        );
+
+                        return (
+                          <div
+                            title={exactTitle}
+                            className={`inline-flex items-center gap-1.5 text-[11px] ${
+                              tone === "never"
+                                ? "text-amber-600 dark:text-amber-400 font-medium"
+                                : "text-slate-500 dark:text-slate-400"
+                            }`}
+                          >
+                            {tone === "recent" ? (
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Clock
+                                className="h-3 w-3 shrink-0 opacity-75"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>
+                              {tone === "never"
+                                ? relativeLabel
+                                : `Last login: ${relativeLabel}`}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">

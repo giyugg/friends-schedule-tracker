@@ -1,8 +1,9 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
-import { isSupabaseConfigured } from "./supabase/config";
+import { isSupabaseAdminConfigured, isSupabaseConfigured } from "./supabase/config";
 import type {
   GradeEntry,
   GradeTerm,
@@ -611,4 +612,72 @@ export async function getPendingProfileRequestsCount(): Promise<number> {
   }
 
   return count ?? 0;
+}
+
+export interface AdminAuthSignInBundle {
+  available: boolean;
+  lastSignInByUserId: Record<string, string | null>;
+  fetchedAtMs: number;
+}
+
+/**
+ * Fetches `last_sign_in_at` for all Supabase Auth users using the service-role
+ * Admin API. Intentionally uncached so admins always see fresh login activity.
+ */
+export async function getAdminAuthSignInMap(): Promise<AdminAuthSignInBundle> {
+  if (!isSupabaseAdminConfigured()) {
+    return {
+      available: false,
+      lastSignInByUserId: {},
+      fetchedAtMs: Date.now(),
+    };
+  }
+
+  try {
+    const adminClient = createAdminClient();
+    const lastSignInByUserId: Record<string, string | null> = {};
+    const perPage = 1000;
+    const maxPages = 20;
+
+    for (let page = 1; page <= maxPages; page++) {
+      const { data, error } = await adminClient.auth.admin.listUsers({
+        page,
+        perPage,
+      });
+
+      if (error) {
+        console.error(
+          "[getAdminAuthSignInMap] listUsers failed:",
+          error.message
+        );
+        return {
+          available: false,
+          lastSignInByUserId: {},
+          fetchedAtMs: Date.now(),
+        };
+      }
+
+      const users = data?.users ?? [];
+      for (const user of users) {
+        lastSignInByUserId[user.id] = user.last_sign_in_at ?? null;
+      }
+
+      if (users.length < perPage) {
+        break;
+      }
+    }
+
+    return {
+      available: true,
+      lastSignInByUserId,
+      fetchedAtMs: Date.now(),
+    };
+  } catch (err) {
+    console.error("[getAdminAuthSignInMap] unexpected error:", err);
+    return {
+      available: false,
+      lastSignInByUserId: {},
+      fetchedAtMs: Date.now(),
+    };
+  }
 }

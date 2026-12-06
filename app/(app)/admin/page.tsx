@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import {
+  getAdminAuthSignInMap,
   getAdminProfileChangeRequests,
   getScheduleBundle,
 } from "@/lib/data";
@@ -26,7 +27,10 @@ async function AdminContent({
     requireAdmin(),
     searchParams,
   ]);
-  const bundle = await getScheduleBundle(params.semester);
+  const [bundle, authSignInBundle] = await Promise.all([
+    getScheduleBundle(params.semester),
+    getAdminAuthSignInMap(),
+  ]);
   const requestsBundle = await getAdminProfileChangeRequests(bundle.profiles);
   const initialTab = isAdminTab(params.tab) ? params.tab : undefined;
 
@@ -42,6 +46,9 @@ async function AdminContent({
       profileRequests={requestsBundle.requests}
       requestsMigrationRequired={requestsBundle.migrationRequired}
       hasServiceRoleKey={isSupabaseAdminConfigured()}
+      lastSignInByUserId={authSignInBundle.lastSignInByUserId}
+      lastSignInAvailable={authSignInBundle.available}
+      serverNowMs={authSignInBundle.fetchedAtMs}
       initialTab={initialTab}
     />
   );
