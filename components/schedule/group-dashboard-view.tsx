@@ -271,7 +271,7 @@ export function GroupDashboardView({
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="grid grid-cols-6 gap-1 sm:flex sm:items-center sm:gap-1.5">
             {DAYS.map((day) => {
               const isSelected = selectedDay === day.value;
               const isToday = manilaNow.dayOfWeek === day.value;
@@ -280,17 +280,18 @@ export function GroupDashboardView({
                   key={day.value}
                   type="button"
                   onClick={() => setSelectedDay(day.value)}
-                  className={`relative px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                  className={`relative px-1.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap text-center cursor-pointer ${
                     isSelected
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-xs"
                       : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
-                  <span>{day.label}</span>
+                  <span className="sm:hidden">{day.short}</span>
+                  <span className="hidden sm:inline">{day.label}</span>
                   {isToday && (
                     <span
                       title="Today"
-                      className={`ml-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${
+                      className={`ml-1 sm:ml-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${
                         isSelected
                           ? "bg-rose-400 dark:bg-rose-600"
                           : "bg-rose-500"
@@ -323,7 +324,7 @@ export function GroupDashboardView({
               currentUserId={currentUserId}
               nowTopPx={nowTopPx}
               onSelectEntry={setSelectedModal}
-              maxHeightClass="max-h-[75vh]"
+              maxHeightClass="max-h-[calc(100dvh-16rem)] md:max-h-[74dvh]"
               showCollegeBadge={false}
               getMemberRole={getMemberRole}
             />

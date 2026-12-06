@@ -160,7 +160,7 @@ export function SidebarContent({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close menu"
-            className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
+            className="h-10 w-10 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -198,7 +198,7 @@ export function SidebarContent({
               onSemesterChange(e.target.value);
               if (isMobile) onCloseMobile();
             }}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-rose-400 cursor-pointer disabled:opacity-60 transition-opacity"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-base md:text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-rose-400 cursor-pointer disabled:opacity-60 transition-opacity"
           >
             {semesters.map((sem) => (
               <option key={sem.id} value={sem.id}>
@@ -445,7 +445,7 @@ export function SidebarContent({
             type="button"
             onClick={onToggleTheme}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
-            className={`h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
+            className={`h-10 md:h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
               isCompact ? "w-9" : "flex-1"
             }`}
           >
@@ -460,7 +460,7 @@ export function SidebarContent({
             href="/change-password"
             title="Change password"
             onClick={() => isMobile && onCloseMobile()}
-            className={`h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
+            className={`h-10 md:h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
               isCompact ? "w-9" : "flex-1"
             }`}
           >
@@ -471,7 +471,7 @@ export function SidebarContent({
             <button
               type="submit"
               title="Sign out"
-              className={`h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 transition cursor-pointer ${
+              className={`h-10 md:h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 transition cursor-pointer ${
                 isCompact ? "w-9" : "w-full"
               }`}
             >

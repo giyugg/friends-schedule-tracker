@@ -7,6 +7,7 @@ import {
   saveScheduleEntryAction,
 } from "@/app/actions/admin/schedules";
 import type { ActionResult } from "@/app/actions/admin/types";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   COLOR_PRESETS,
   DAYS,
@@ -58,6 +59,8 @@ export function SchedulesTab({
   const [category, setCategory] = useState<ScheduleCategory>("major");
   const [modality, setModality] = useState<ScheduleModality>("online");
   const [colorOverride, setColorOverride] = useState<ColorKey | "">("");
+  const [pendingDeleteEntry, setPendingDeleteEntry] =
+    useState<ScheduleEntry | null>(null);
 
   const handleModalityChange = (next: ScheduleModality) => {
     setModality(next);
@@ -192,7 +195,7 @@ export function SchedulesTab({
               <select
                 value={activeSchedSectionId}
                 onChange={(e) => setSchedSectionId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 {sections.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -210,7 +213,7 @@ export function SchedulesTab({
                 onChange={(e) =>
                   setSchedDay(Number(e.target.value) as DayOfWeek)
                 }
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 {DAYS.map((d) => (
                   <option key={d.value} value={d.value}>
@@ -229,7 +232,7 @@ export function SchedulesTab({
               <select
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 {TIME_OPTIONS.slice(0, -1).map((t) => (
                   <option key={t.value} value={t.value}>
@@ -245,7 +248,7 @@ export function SchedulesTab({
               <select
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 {TIME_OPTIONS.slice(1).map((t) => (
                   <option key={t.value} value={t.value}>
@@ -266,11 +269,11 @@ export function SchedulesTab({
               value={courseCode}
               onChange={(e) => handleCourseCodeChange(e.target.value)}
               placeholder="e.g., IS 207, IT 208*, INTERNSHIP"
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">
                 Instructor (optional)
@@ -280,7 +283,7 @@ export function SchedulesTab({
                 value={instructor}
                 onChange={(e) => setInstructor(e.target.value)}
                 placeholder="e.g., Flores, Mavel S."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -293,7 +296,7 @@ export function SchedulesTab({
                 disabled={modality === "online"}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="e.g., Prog Lab 2, ACAD 4"
-                className={`w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm ${
+                className={`w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-base sm:text-sm ${
                   modality === "online"
                     ? "bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 cursor-not-allowed"
                     : "bg-white dark:bg-slate-950"
@@ -312,7 +315,7 @@ export function SchedulesTab({
                 onChange={(e) =>
                   setCategory(e.target.value as ScheduleCategory)
                 }
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 <option value="major">Major</option>
                 <option value="minor">Minor / GenEd</option>
@@ -329,7 +332,7 @@ export function SchedulesTab({
                 onChange={(e) =>
                   handleModalityChange(e.target.value as ScheduleModality)
                 }
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 <option value="online">Online</option>
                 <option value="ftf">Face-to-Face (FTF)</option>
@@ -402,13 +405,13 @@ export function SchedulesTab({
             </p>
           </div>
 
-          <div className="flex gap-1">
+          <div className="grid grid-cols-6 gap-1 w-full sm:w-auto sm:flex">
             {DAYS.map((d) => (
               <button
                 key={d.value}
                 type="button"
                 onClick={() => setSchedDay(d.value)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                className={`px-2 py-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs font-semibold text-center cursor-pointer ${
                   schedDay === d.value
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
@@ -456,20 +459,18 @@ export function SchedulesTab({
                       type="button"
                       onClick={() => loadEntryForEdit(entry)}
                       title="Edit class"
-                      className="h-8 w-8 rounded-lg bg-white/60 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 flex items-center justify-center cursor-pointer"
+                      aria-label={`Edit ${entry.course_code}`}
+                      className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg bg-white/60 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 flex items-center justify-center cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => {
-                        if (confirm(`Delete ${entry.course_code}?`)) {
-                          runAction(() => deleteScheduleEntryAction(entry.id));
-                        }
-                      }}
+                      onClick={() => setPendingDeleteEntry(entry)}
                       title="Delete class"
-                      className="h-8 w-8 rounded-lg bg-white/60 dark:bg-black/25 hover:bg-rose-500 hover:text-white flex items-center justify-center cursor-pointer"
+                      aria-label={`Delete ${entry.course_code}`}
+                      className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg bg-white/60 dark:bg-black/25 hover:bg-rose-500 hover:text-white flex items-center justify-center cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -480,6 +481,33 @@ export function SchedulesTab({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(pendingDeleteEntry)}
+        title={`Delete ${pendingDeleteEntry?.course_code ?? "Class"}?`}
+        description={
+          pendingDeleteEntry ? (
+            <>
+              Remove <strong>{pendingDeleteEntry.course_code}</strong> (
+              {formatTime12h(pendingDeleteEntry.start_time)} –{" "}
+              {formatTime12h(pendingDeleteEntry.end_time)}) from this
+              section&apos;s schedule?
+            </>
+          ) : null
+        }
+        confirmLabel="Delete Class"
+        isPending={isPending}
+        onClose={() => setPendingDeleteEntry(null)}
+        onConfirm={() => {
+          if (!pendingDeleteEntry) return;
+          const targetId = pendingDeleteEntry.id;
+          runAction(async () => {
+            const res = await deleteScheduleEntryAction(targetId);
+            if (res.ok) setPendingDeleteEntry(null);
+            return res;
+          });
+        }}
+      />
     </div>
   );
 }

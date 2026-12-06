@@ -251,7 +251,7 @@ export function SectionsTab({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search section, program, or friend…"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-8 pr-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400 dark:focus:border-rose-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-8 pr-8 py-2 sm:py-1.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400 dark:focus:border-rose-500"
               />
               {searchQuery && (
                 <button

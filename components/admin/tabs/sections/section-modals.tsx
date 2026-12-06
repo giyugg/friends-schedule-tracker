@@ -142,7 +142,7 @@ export function SectionFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={() => {
         if (!isPending) onClose();
       }}
@@ -151,7 +151,7 @@ export function SectionFormModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="section-form-modal-title"
-        className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`h-1.5 w-full ${previewTheme.accentBarClass}`} />
@@ -181,7 +181,7 @@ export function SectionFormModal({
             disabled={isPending}
             onClick={onClose}
             aria-label="Close modal"
-            className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition cursor-pointer disabled:opacity-50"
+            className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition cursor-pointer disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -211,7 +211,7 @@ export function SectionFormModal({
                 setSpecialization("");
                 setErrorMessage(null);
               }}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-base sm:text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
             >
               <option value="">Select a college…</option>
               {COLLEGES.map((college) => (
@@ -235,7 +235,7 @@ export function SectionFormModal({
                 setSpecialization("");
                 setErrorMessage(null);
               }}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-base sm:text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <option value="">
                 {collegeCode ? "Select a program…" : "Select a college first…"}
@@ -263,7 +263,7 @@ export function SectionFormModal({
                   setErrorMessage(null);
                 }}
                 placeholder="e.g., 2B-G2, 3A-G1"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-base sm:text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
               />
             </div>
 
@@ -282,7 +282,7 @@ export function SectionFormModal({
                   setErrorMessage(null);
                 }}
                 placeholder="e.g., DBA, WMD, BA"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-base sm:text-sm outline-none focus:border-rose-400 dark:focus:border-rose-500"
               />
               {commonSpecs.length > 0 && (
                 <datalist id="modal-section-spec-suggestions">
@@ -421,7 +421,7 @@ export function DeleteSectionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={() => {
         if (!isPending) onClose();
       }}
@@ -430,7 +430,7 @@ export function DeleteSectionModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-section-modal-title"
-        className="w-full max-w-md rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 shadow-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-1.5 w-full bg-gradient-to-r from-rose-500 to-amber-500" />
@@ -461,7 +461,7 @@ export function DeleteSectionModal({
               disabled={isPending}
               onClick={onClose}
               aria-label="Close modal"
-              className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition cursor-pointer disabled:opacity-50"
+              className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition cursor-pointer disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>

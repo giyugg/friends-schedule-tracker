@@ -116,7 +116,20 @@ export function AddMemberPopover({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-2 z-30 w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+        <>
+          <div
+            aria-hidden
+            onClick={() => {
+              setOpen(false);
+              setQuery("");
+            }}
+            className="sm:hidden fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-xs"
+          />
+          <div
+            role="dialog"
+            aria-label={`Add friend to ${section.code}`}
+            className="fixed inset-x-0 bottom-0 z-50 w-full max-h-[82dvh] flex flex-col rounded-t-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2 sm:z-30 sm:w-80 sm:max-w-[calc(100vw-2.5rem)] sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+          >
           <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
             <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
               <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -129,7 +142,7 @@ export function AddMemberPopover({
                   setQuery("");
                 }}
                 aria-label="Close picker"
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="h-8 w-8 sm:h-6 sm:w-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -142,7 +155,7 @@ export function AddMemberPopover({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search friend or current section…"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-7 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-7 py-2 sm:py-1.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400"
               />
               {query && (
                 <button
@@ -156,7 +169,7 @@ export function AddMemberPopover({
             </div>
           </div>
 
-          <div className="max-h-72 overflow-y-auto p-1.5 space-y-2">
+          <div className="flex-1 sm:max-h-72 overflow-y-auto p-1.5 space-y-2">
             {pool.totalCount === 0 ? (
               <div className="py-6 px-3 text-center text-xs text-slate-400">
                 No matching friends found.
@@ -264,6 +277,7 @@ export function AddMemberPopover({
             )}
           </div>
         </div>
+        </>
       )}
     </div>
   );

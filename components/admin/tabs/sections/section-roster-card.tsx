@@ -126,7 +126,7 @@ export function SectionRosterCard({
                 onClick={() => onEdit(section)}
                 title="Edit section details"
                 aria-label={`Edit ${section.code}`}
-                className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
+                className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
@@ -135,7 +135,7 @@ export function SectionRosterCard({
                 onClick={() => onDelete(section)}
                 title="Delete section"
                 aria-label={`Delete ${section.code}`}
-                className="h-8 w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/60 flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+                className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/60 flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -180,7 +180,7 @@ export function SectionRosterCard({
                     }
                     title={`Remove ${member.display_name} from ${section.code}`}
                     aria-label={`Remove ${member.display_name} from ${section.code}`}
-                    className="h-5 w-5 rounded-md flex items-center justify-center text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-300 transition cursor-pointer disabled:opacity-40"
+                    className="h-7 w-7 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-300 transition cursor-pointer disabled:opacity-40"
                   >
                     <X className="h-3 w-3" />
                   </button>

@@ -133,7 +133,7 @@ export function HonorsSummaryCards({
                     onChange={(e) =>
                       setSelectedPairIndex(Number(e.target.value))
                     }
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-[11px] font-medium outline-none cursor-pointer"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-base sm:text-[11px] font-medium outline-none cursor-pointer"
                   >
                     {goldGear.allPairs.map((pair, idx) => (
                       <option key={pair.currTerm.id} value={idx}>

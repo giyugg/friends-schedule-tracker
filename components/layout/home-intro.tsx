@@ -22,7 +22,7 @@ export function HomeIntro({ isSignedIn, displayName }: HomeIntroProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-rose-50/60 via-slate-50 to-amber-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+    <div className="min-h-dvh flex flex-col bg-gradient-to-b from-rose-50/60 via-slate-50 to-amber-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">

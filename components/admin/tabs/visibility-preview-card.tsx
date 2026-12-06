@@ -106,7 +106,7 @@ export function VisibilityPreviewCard({
         <select
           value={activePreviewUserId}
           onChange={(e) => setPreviewUserId(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
         >
           {profiles.map((p) => (
             <option key={p.id} value={p.id}>

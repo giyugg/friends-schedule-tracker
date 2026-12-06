@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Clock, MapPin, User, Users, X } from "lucide-react";
 import {
   DAYS,
@@ -20,6 +21,15 @@ export function ClassDetailModal({
   section,
   onClose,
 }: ClassDetailModalProps) {
+  useEffect(() => {
+    if (!entry || !section) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [entry, section, onClose]);
+
   if (!entry || !section) return null;
 
   const colors = getEntryColorClasses(entry);
@@ -44,11 +54,13 @@ export function ClassDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`px-5 py-4 border-b ${colors.cardClass}`}>
@@ -74,7 +86,7 @@ export function ClassDetailModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
+              className="h-10 w-10 sm:h-8 sm:w-8 shrink-0 rounded-lg flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

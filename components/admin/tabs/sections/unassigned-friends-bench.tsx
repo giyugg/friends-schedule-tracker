@@ -172,31 +172,60 @@ export function UnassignedFriendsBench({
               </button>
 
               {isOpen && (
-                <div className="absolute left-0 top-full mt-1.5 z-40 w-72 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
-                  <div className="p-2 border-b border-slate-100 dark:border-slate-800">
-                    <div className="relative flex items-center">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        value={sectionQuery}
-                        onChange={(e) => setSectionQuery(e.target.value)}
-                        placeholder={`Assign ${profile.display_name.split(" ")[0]} to…`}
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-8 pr-7 py-1.5 text-xs outline-none focus:border-rose-400"
-                      />
-                      {sectionQuery && (
+                <>
+                  <div
+                    aria-hidden
+                    onClick={() => {
+                      setActiveUserId(null);
+                      setSectionQuery("");
+                    }}
+                    className="sm:hidden fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-xs"
+                  />
+                  <div
+                    role="dialog"
+                    aria-label={`Assign ${profile.display_name} to a section`}
+                    className="fixed inset-x-0 bottom-0 z-50 w-full max-h-[80dvh] flex flex-col rounded-t-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-1.5 sm:z-40 sm:w-72 sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden"
+                  >
+                    <div className="p-2.5 sm:p-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5">
+                      <div className="sm:hidden flex items-center justify-between px-0.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 truncate">
+                          Assign {profile.display_name}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setSectionQuery("")}
-                          className="absolute right-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          onClick={() => {
+                            setActiveUserId(null);
+                            setSectionQuery("");
+                          }}
+                          aria-label="Close section picker"
+                          className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-4 w-4" />
                         </button>
-                      )}
+                      </div>
+                      <div className="relative flex items-center">
+                        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          value={sectionQuery}
+                          onChange={(e) => setSectionQuery(e.target.value)}
+                          placeholder={`Assign ${profile.display_name.split(" ")[0]} to…`}
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-8 pr-7 py-2 sm:py-1.5 text-base sm:text-xs outline-none focus:border-rose-400"
+                        />
+                        {sectionQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSectionQuery("")}
+                            className="absolute right-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
+                    <div className="flex-1 sm:max-h-56 overflow-y-auto p-1.5 space-y-0.5">
                     {filteredSections.length === 0 ? (
                       <div className="py-5 text-center text-xs text-slate-400">
                         No matching sections found.
@@ -243,8 +272,9 @@ export function UnassignedFriendsBench({
                         );
                       })
                     )}
+                    </div>
                   </div>
-                </div>
+                </>
               )}
             </div>
           );

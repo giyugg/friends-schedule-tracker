@@ -59,7 +59,7 @@ export function GradeReferenceDrawer() {
                   placeholder="Quick % check..."
                   value={converterInput}
                   onChange={(e) => setConverterInput(e.target.value)}
-                  className="w-32 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs tabular-nums outline-none focus:border-rose-400"
+                  className="w-36 sm:w-32 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 sm:py-1 text-base sm:text-xs tabular-nums outline-none focus:border-rose-400"
                 />
                 {converterResult && (
                   <span
@@ -73,9 +73,13 @@ export function GradeReferenceDrawer() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <div className="max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full table-fixed text-left text-xs">
+                <colgroup>
+                  <col className="w-24" />
+                  <col />
+                </colgroup>
+                <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-950 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-3.5 py-2">Grade</th>
                     <th className="px-3.5 py-2">Description</th>
@@ -87,7 +91,7 @@ export function GradeReferenceDrawer() {
                       <td className="px-3.5 py-1.5 font-bold tabular-nums">
                         {row.grade}
                       </td>
-                      <td className="px-3.5 py-1.5 text-slate-600 dark:text-slate-300">
+                      <td className="px-3.5 py-1.5 text-slate-600 dark:text-slate-300 truncate">
                         {row.description}
                       </td>
                     </tr>

@@ -240,7 +240,7 @@ export function ProfileHeroCard({
               maxLength={80}
               required
               placeholder="Enter your display name"
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400"
+              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-rose-400"
             />
             <div className="flex items-center gap-2">
               <button

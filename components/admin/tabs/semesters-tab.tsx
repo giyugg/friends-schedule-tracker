@@ -9,6 +9,7 @@ import {
   toggleArchiveSemesterAction,
 } from "@/app/actions/admin/semesters";
 import type { ActionResult } from "@/app/actions/admin/types";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import type { Semester } from "@/lib/types";
 
 interface SemestersTabProps {
@@ -25,6 +26,8 @@ export function SemestersTab({
   const [newSemName, setNewSemName] = useState("");
   const [newSemActive, setNewSemActive] = useState(semesters.length === 0);
   const [cloneFromSemId, setCloneFromSemId] = useState("");
+  const [pendingDeleteSemester, setPendingDeleteSemester] =
+    useState<Semester | null>(null);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -58,7 +61,7 @@ export function SemestersTab({
               value={newSemName}
               onChange={(e) => setNewSemName(e.target.value)}
               placeholder="e.g., 2026-2027 1st Sem"
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -70,7 +73,7 @@ export function SemestersTab({
               <select
                 value={cloneFromSemId}
                 onChange={(e) => setCloneFromSemId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               >
                 <option value="">Start blank</option>
                 {semesters.map((s) => (
@@ -162,16 +165,9 @@ export function SemestersTab({
                   <button
                     type="button"
                     disabled={isPending}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Delete "${sem.name}" and ALL its sections and schedules?`
-                        )
-                      ) {
-                        runAction(() => deleteSemesterAction(sem.id));
-                      }
-                    }}
-                    className="h-8 w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 flex items-center justify-center text-slate-500 cursor-pointer"
+                    aria-label={`Delete ${sem.name}`}
+                    onClick={() => setPendingDeleteSemester(sem)}
+                    className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 flex items-center justify-center text-slate-500 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -181,6 +177,32 @@ export function SemestersTab({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(pendingDeleteSemester)}
+        title={`Delete "${pendingDeleteSemester?.name ?? "Semester"}"?`}
+        description={
+          pendingDeleteSemester ? (
+            <>
+              Permanently delete <strong>{pendingDeleteSemester.name}</strong>{" "}
+              along with <strong>all of its sections, rosters, and class schedules</strong>?
+              This action cannot be undone.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete Semester"
+        isPending={isPending}
+        onClose={() => setPendingDeleteSemester(null)}
+        onConfirm={() => {
+          if (!pendingDeleteSemester) return;
+          const targetId = pendingDeleteSemester.id;
+          runAction(async () => {
+            const res = await deleteSemesterAction(targetId);
+            if (res.ok) setPendingDeleteSemester(null);
+            return res;
+          });
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type {
   ScheduleCategory,
   ScheduleEntry,
   ScheduleModality,
+  SectionWithMembers,
   Semester,
 } from "./types";
 
@@ -403,4 +404,87 @@ export function resolveActiveSemester(
     semesters[0] ??
     null
   );
+}
+
+export interface PaginatedColumns<T> {
+  pageItems: T[];
+  safePage: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function paginateColumns<T>(
+  items: readonly T[],
+  page: number,
+  pageSize: number
+): PaginatedColumns<T> {
+  const safeSize = Math.max(1, Math.floor(pageSize));
+  if (items.length === 0) {
+    return {
+      pageItems: [],
+      safePage: 0,
+      totalPages: 1,
+      startIndex: 0,
+      endIndex: 0,
+    };
+  }
+  const totalPages = Math.max(1, Math.ceil(items.length / safeSize));
+  const safePage = Math.min(Math.max(0, Math.floor(page)), totalPages - 1);
+  const startIndex = safePage * safeSize;
+  const endIndex = Math.min(items.length, startIndex + safeSize);
+  return {
+    pageItems: items.slice(startIndex, endIndex),
+    safePage,
+    totalPages,
+    startIndex,
+    endIndex,
+  };
+}
+
+export interface SlotAvailabilityInspection {
+  slot: TimeSlot;
+  freeSections: SectionWithMembers[];
+  busySections: { section: SectionWithMembers; entry: ScheduleEntry }[];
+}
+
+export function inspectSlotAvailability(
+  entries: readonly ScheduleEntry[],
+  sections: readonly SectionWithMembers[],
+  selectedSectionIds: readonly string[],
+  dayOfWeek: DayOfWeek,
+  slotIndex: number
+): SlotAvailabilityInspection | null {
+  const slot = TIME_SLOTS[slotIndex];
+  if (!slot) return null;
+
+  const selectedSet = new Set(selectedSectionIds);
+  const activeSections = sections.filter((s) => selectedSet.has(s.id));
+
+  const freeSections: SectionWithMembers[] = [];
+  const busySections: { section: SectionWithMembers; entry: ScheduleEntry }[] =
+    [];
+
+  for (const section of activeSections) {
+    const matchingEntry = entries.find((entry) => {
+      if (entry.section_id !== section.id || entry.day_of_week !== dayOfWeek) {
+        return false;
+      }
+      const startIdx = Math.max(0, timeToSlotIndex(entry.start_time));
+      const endIdx = Math.min(TOTAL_SLOTS, timeToSlotIndex(entry.end_time));
+      return slotIndex >= startIdx && slotIndex < endIdx;
+    });
+
+    if (matchingEntry) {
+      busySections.push({ section, entry: matchingEntry });
+    } else {
+      freeSections.push(section);
+    }
+  }
+
+  return {
+    slot,
+    freeSections,
+    busySections,
+  };
 }

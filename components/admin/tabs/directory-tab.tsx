@@ -10,6 +10,7 @@ import {
   updateVisibilityGroupAction,
 } from "@/app/actions/admin/directory";
 import type { ActionResult } from "@/app/actions/admin/types";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import type {
   Profile,
   SectionWithMembers,
@@ -43,6 +44,8 @@ export function DirectoryTab({
     useState<VisibilityGroupType>("circle");
   const [editGroupDesc, setEditGroupDesc] = useState("");
   const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [pendingDeleteGroup, setPendingDeleteGroup] =
+    useState<VisibilityGroupWithMembers | null>(null);
 
   return (
     <div className="space-y-5">
@@ -93,7 +96,7 @@ export function DirectoryTab({
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
                   placeholder="e.g., COF, BulSU Dev Org, BSIS Squad"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
                 />
               </div>
 
@@ -106,7 +109,7 @@ export function DirectoryTab({
                   onChange={(e) =>
                     setNewGroupType(e.target.value as VisibilityGroupType)
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
                 >
                   <option value="circle">Circle of Friends</option>
                   <option value="organization">Organization</option>
@@ -122,7 +125,7 @@ export function DirectoryTab({
                   value={newGroupDesc}
                   onChange={(e) => setNewGroupDesc(e.target.value)}
                   placeholder="Short note about this group"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
                 />
               </div>
 
@@ -178,7 +181,7 @@ export function DirectoryTab({
                           type="text"
                           value={editGroupName}
                           onChange={(e) => setEditGroupName(e.target.value)}
-                          className="flex-1 min-w-[140px] rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1 text-sm font-bold"
+                          className="flex-1 min-w-[140px] rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1.5 sm:py-1 text-base sm:text-sm font-bold"
                         />
                         <select
                           value={editGroupType}
@@ -187,7 +190,7 @@ export function DirectoryTab({
                               e.target.value as VisibilityGroupType
                             )
                           }
-                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1 text-xs"
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-1.5 sm:py-1 text-base sm:text-xs"
                         >
                           <option value="circle">Circle</option>
                           <option value="organization">Organization</option>
@@ -197,7 +200,7 @@ export function DirectoryTab({
                           value={editGroupDesc}
                           onChange={(e) => setEditGroupDesc(e.target.value)}
                           placeholder="Description"
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1 text-xs"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1.5 sm:py-1 text-base sm:text-xs"
                         />
                         <button
                           type="button"
@@ -251,26 +254,22 @@ export function DirectoryTab({
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        aria-label={`Edit ${group.name}`}
                         onClick={() => {
                           setEditingGroupId(isEditing ? null : group.id);
                           setEditGroupName(group.name);
                           setEditGroupType(group.type);
                           setEditGroupDesc(group.description ?? "");
                         }}
-                        className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
+                        className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm(`Delete group "${group.name}"?`)) {
-                            runAction(() =>
-                              deleteVisibilityGroupAction(group.id)
-                            );
-                          }
-                        }}
-                        className="h-8 w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 flex items-center justify-center text-slate-500 cursor-pointer"
+                        aria-label={`Delete ${group.name}`}
+                        onClick={() => setPendingDeleteGroup(group)}
+                        className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 flex items-center justify-center text-slate-500 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -379,7 +378,7 @@ export function DirectoryTab({
                                       }
                                     }}
                                     placeholder="e.g., Relations Lead, VP Internal…"
-                                    className="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs outline-none focus:border-sky-400"
+                                    className="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 sm:py-1 text-base sm:text-xs outline-none focus:border-sky-400"
                                   />
                                   <button
                                     type="button"
@@ -405,6 +404,33 @@ export function DirectoryTab({
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(pendingDeleteGroup)}
+        title={`Delete "${pendingDeleteGroup?.name ?? "Group"}"?`}
+        description={
+          pendingDeleteGroup ? (
+            <>
+              Permanently delete{" "}
+              <strong>{pendingDeleteGroup.name}</strong>? Members who only share
+              schedules through this group will no longer see each other unless
+              connected by another group or section.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete Group"
+        isPending={isPending}
+        onClose={() => setPendingDeleteGroup(null)}
+        onConfirm={() => {
+          if (!pendingDeleteGroup) return;
+          const targetId = pendingDeleteGroup.id;
+          runAction(async () => {
+            const res = await deleteVisibilityGroupAction(targetId);
+            if (res.ok) setPendingDeleteGroup(null);
+            return res;
+          });
+        }}
+      />
     </div>
   );
 }

@@ -121,7 +121,7 @@ export function RequestsTab({
                       }
                       maxLength={200}
                       placeholder="Optional note (e.g., reason if rejecting)"
-                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-400"
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-base sm:text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-rose-400"
                     />
 
                     <div className="flex items-center gap-2">
