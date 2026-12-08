@@ -98,11 +98,17 @@ test("parseCurriculumFromText parses BulSU BSIT curriculum with NSTP, wrapped ti
   const it304d = byCode.get("IT 304D");
   const it304i = byCode.get("IT 304I");
   assert.ok(it304w && it304d && it304i);
-  assert.equal(it304w.courseName, "UI/UX Design");
+  assert.equal(it304w.courseName, "Specialization 1: UI/UX Design");
   assert.equal(it304w.specialization, "WMAD");
-  assert.equal(it304d.courseName, "Fundamentals of Business Analytics");
+  assert.equal(
+    it304d.courseName,
+    "Specialization 1: Fundamentals of Business Analytics"
+  );
   assert.equal(it304d.specialization, "DBA");
-  assert.equal(it304i.courseName, "Fundamentals of Cybersecurity");
+  assert.equal(
+    it304i.courseName,
+    "Specialization 1: Fundamentals of Cybersecurity"
+  );
   assert.equal(it304i.specialization, "IS");
 
   // IT 311 in 3rd Year 2nd Sem

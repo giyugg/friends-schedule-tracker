@@ -395,7 +395,7 @@ export function parseCurriculumFromLines(
       const electiveNum = Number.parseInt(specElectiveMatch[1], 10);
       const electiveTitle = electivesByTrack.get(spec)?.get(electiveNum);
       if (electiveTitle) {
-        finalTitle = electiveTitle;
+        finalTitle = `Specialization ${electiveNum}: ${electiveTitle}`;
       }
     }
 

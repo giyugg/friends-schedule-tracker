@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { bulkSaveCurriculumAction } from "@/app/actions/admin/curricula";
 import type { ActionResult } from "@/app/actions/admin/types";
-import { COLLEGES } from "@/lib/academic-catalog";
+import { COLLEGES, getProgramEntryByCode } from "@/lib/academic-catalog";
 import {
   extractCurriculumFromFile,
   type CurriculumExtractionProgress,
@@ -79,6 +79,7 @@ export function CurriculumImportModal({
   const [showRawText, setShowRawText] = useState(false);
   const [rawText, setRawText] = useState("");
   const [selectedTermFilter, setSelectedTermFilter] = useState<string>("ALL");
+  const [selectedTrackFilter, setSelectedTrackFilter] = useState<string>("ALL");
   const [collapsedTerms, setCollapsedTerms] = useState<Record<string, boolean>>(
     {}
   );
@@ -111,6 +112,7 @@ export function CurriculumImportModal({
     setShowRawText(false);
     setRawText("");
     setSelectedTermFilter("ALL");
+    setSelectedTrackFilter("ALL");
     setCollapsedTerms({});
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -128,6 +130,29 @@ export function CurriculumImportModal({
     [drafts]
   );
 
+  const trackOptions = useMemo(() => {
+    const set = new Set<string>(
+      getProgramEntryByCode(programCode)?.program.commonSpecializations ?? []
+    );
+    for (const d of drafts) {
+      if (d.specialization?.trim()) {
+        set.add(d.specialization.trim().toUpperCase());
+      }
+    }
+    return Array.from(set);
+  }, [programCode, drafts]);
+
+  const filteredByTrackDrafts = useMemo(() => {
+    if (selectedTrackFilter === "ALL") return drafts;
+    if (selectedTrackFilter === "CORE") {
+      return drafts.filter((d) => !d.specialization);
+    }
+    return drafts.filter(
+      (d) =>
+        d.specialization?.toUpperCase() === selectedTrackFilter.toUpperCase()
+    );
+  }, [drafts, selectedTrackFilter]);
+
   const groupedDrafts = useMemo(() => {
     const semOrder: Record<GradeSemesterType, number> = {
       "1st": 1,
@@ -142,6 +167,13 @@ export function CurriculumImportModal({
         semesterType: GradeSemesterType;
         label: string;
         rows: ParsedCurriculumSubjectDraft[];
+        trackSections: Array<{
+          trackKey: string;
+          trackLabel: string;
+          isCore: boolean;
+          rows: ParsedCurriculumSubjectDraft[];
+        }>;
+        hasSpecializations: boolean;
         academicUnits: number;
         nonAcademicUnits: number;
         errorCount: number;
@@ -149,7 +181,7 @@ export function CurriculumImportModal({
       }
     >();
 
-    for (const row of drafts) {
+    for (const row of filteredByTrackDrafts) {
       const key = `${row.yearLevel}-${row.semesterType}`;
       let group = map.get(key);
       if (!group) {
@@ -159,6 +191,8 @@ export function CurriculumImportModal({
           semesterType: row.semesterType,
           label: formatCurriculumTermLabel(row.yearLevel, row.semesterType),
           rows: [],
+          trackSections: [],
+          hasSpecializations: false,
           academicUnits: 0,
           nonAcademicUnits: 0,
           errorCount: 0,
@@ -177,11 +211,51 @@ export function CurriculumImportModal({
       }
     }
 
+    // Partition each term's rows into Core + separate Specialization Track sections
+    for (const group of map.values()) {
+      const coreRows = group.rows.filter((r) => !r.specialization);
+      const byTrack = new Map<string, ParsedCurriculumSubjectDraft[]>();
+      for (const r of group.rows) {
+        if (!r.specialization) continue;
+        const t = r.specialization.trim().toUpperCase();
+        const list = byTrack.get(t) ?? [];
+        list.push(r);
+        byTrack.set(t, list);
+      }
+      group.hasSpecializations = byTrack.size > 0;
+
+      const sections: typeof group.trackSections = [];
+      if (coreRows.length > 0) {
+        sections.push({
+          trackKey: "CORE",
+          trackLabel: "Core / Common Subjects",
+          isCore: true,
+          rows: coreRows,
+        });
+      }
+      const orderedTracks = [
+        ...trackOptions.filter((t) => byTrack.has(t)),
+        ...Array.from(byTrack.keys()).filter((t) => !trackOptions.includes(t)),
+      ];
+      for (const track of orderedTracks) {
+        const rows = byTrack.get(track);
+        if (rows && rows.length > 0) {
+          sections.push({
+            trackKey: track,
+            trackLabel: `${track} Specialization`,
+            isCore: false,
+            rows,
+          });
+        }
+      }
+      group.trackSections = sections;
+    }
+
     return Array.from(map.values()).sort((a, b) => {
       if (a.yearLevel !== b.yearLevel) return a.yearLevel - b.yearLevel;
       return semOrder[a.semesterType] - semOrder[b.semesterType];
     });
-  }, [drafts, validation]);
+  }, [filteredByTrackDrafts, validation, trackOptions]);
 
   const visibleGroups = useMemo(
     () =>
@@ -576,57 +650,90 @@ export function CurriculumImportModal({
                 </div>
               )}
 
-              {/* Year & Semester Quick Filter Pills */}
-              {groupedDrafts.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTermFilter("ALL")}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      selectedTermFilter === "ALL"
-                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                    }`}
-                  >
-                    All Terms ({drafts.length})
-                  </button>
-                  {groupedDrafts.map((group) => {
-                    const isSelected = selectedTermFilter === group.key;
-                    return (
+              {/* Year & Semester + Track Quick Filter Pills */}
+              {(groupedDrafts.length > 1 || trackOptions.length > 0) && (
+                <div className="space-y-2">
+                  {groupedDrafts.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                        Term:
+                      </span>
                       <button
-                        key={group.key}
                         type="button"
-                        onClick={() => setSelectedTermFilter(group.key)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          isSelected
-                            ? "bg-rose-600 text-white"
+                        onClick={() => setSelectedTermFilter("ALL")}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          selectedTermFilter === "ALL"
+                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                         }`}
                       >
-                        <span>
-                          {group.yearLevel === 1
-                            ? "1st"
-                            : group.yearLevel === 2
-                              ? "2nd"
-                              : group.yearLevel === 3
-                                ? "3rd"
-                                : `${group.yearLevel}th`}{" "}
-                          Yr{" "}
-                          {group.semesterType === "1st"
-                            ? "1st Sem"
-                            : group.semesterType === "2nd"
-                              ? "2nd Sem"
-                              : "Midyear"}
-                        </span>
-                        <span className="opacity-75 tabular-nums">
-                          ({group.rows.length})
-                        </span>
-                        {group.errorCount > 0 && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-                        )}
+                        All Terms ({filteredByTrackDrafts.length})
                       </button>
-                    );
-                  })}
+                      {groupedDrafts.map((group) => {
+                        const isSelected = selectedTermFilter === group.key;
+                        return (
+                          <button
+                            key={group.key}
+                            type="button"
+                            onClick={() => setSelectedTermFilter(group.key)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                              isSelected
+                                ? "bg-rose-600 text-white"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                          >
+                            <span>
+                              {group.yearLevel === 1
+                                ? "1st"
+                                : group.yearLevel === 2
+                                  ? "2nd"
+                                  : group.yearLevel === 3
+                                    ? "3rd"
+                                    : `${group.yearLevel}th`}{" "}
+                              Yr{" "}
+                              {group.semesterType === "1st"
+                                ? "1st Sem"
+                                : group.semesterType === "2nd"
+                                  ? "2nd Sem"
+                                  : "Midyear"}
+                            </span>
+                            <span className="opacity-75 tabular-nums">
+                              ({group.rows.length})
+                            </span>
+                            {group.errorCount > 0 && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {trackOptions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                        Track:
+                      </span>
+                      {["ALL", "CORE", ...trackOptions].map((track) => (
+                        <button
+                          key={track}
+                          type="button"
+                          onClick={() => setSelectedTrackFilter(track)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            selectedTrackFilter === track
+                              ? "bg-indigo-600 text-white"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                          }`}
+                        >
+                          {track === "ALL"
+                            ? "All Tracks"
+                            : track === "CORE"
+                              ? "Core Only"
+                              : track}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -711,180 +818,241 @@ export function CurriculumImportModal({
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                              {group.rows.map((row) => {
-                                const issue =
-                                  validation.issuesByTempId[row.tempId];
-                                const hasError =
-                                  (issue?.errors.length ?? 0) > 0;
-                                const hasWarn =
-                                  (issue?.warnings.length ?? 0) > 0;
-                                return (
-                                  <tr
-                                    key={row.tempId}
-                                    className={
-                                      hasError
-                                        ? "bg-rose-50/60 dark:bg-rose-950/20"
-                                        : hasWarn
-                                          ? "bg-amber-50/40 dark:bg-amber-950/15"
-                                          : ""
-                                    }
-                                  >
-                                    <td className="px-2 py-1.5 align-top">
-                                      <input
-                                        type="text"
-                                        value={row.courseCode}
-                                        onChange={(e) => {
-                                          const nextCode = e.target.value;
-                                          updateDraft(row.tempId, {
-                                            courseCode: nextCode,
-                                            defaultCategory:
-                                              inferCurriculumSubjectCategory(
-                                                nextCode,
-                                                row.courseName
-                                              ),
-                                          });
-                                        }}
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs font-semibold"
-                                      />
-                                    </td>
-                                    <td className="px-2 py-1.5 align-top">
-                                      <input
-                                        type="text"
-                                        value={row.courseName}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            courseName: e.target.value,
-                                          })
+                              {group.trackSections.map((section) => (
+                                <Fragment key={section.trackKey}>
+                                  {group.hasSpecializations && (
+                                    <tr
+                                      className={
+                                        section.isCore
+                                          ? "bg-slate-100/70 dark:bg-slate-800/50"
+                                          : "bg-indigo-50/70 dark:bg-indigo-950/35"
+                                      }
+                                    >
+                                      <td
+                                        colSpan={9}
+                                        className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+                                      >
+                                        <span
+                                          className={
+                                            section.isCore
+                                              ? ""
+                                              : "text-indigo-700 dark:text-indigo-300"
+                                          }
+                                        >
+                                          {section.trackLabel}
+                                        </span>
+                                        <span className="ml-2 font-medium opacity-70 tabular-nums">
+                                          ({section.rows.length})
+                                        </span>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  {section.rows.map((row) => {
+                                    const issue =
+                                      validation.issuesByTempId[row.tempId];
+                                    const hasError =
+                                      (issue?.errors.length ?? 0) > 0;
+                                    const hasWarn =
+                                      (issue?.warnings.length ?? 0) > 0;
+                                    return (
+                                      <tr
+                                        key={row.tempId}
+                                        className={
+                                          hasError
+                                            ? "bg-rose-50/60 dark:bg-rose-950/20"
+                                            : hasWarn
+                                              ? "bg-amber-50/40 dark:bg-amber-950/15"
+                                              : ""
                                         }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs"
-                                      />
-                                      {issue && (
-                                        <div className="mt-1 space-y-0.5 text-[11px]">
-                                          {issue.errors.map((err, i) => (
-                                            <div
-                                              key={i}
-                                              className="text-rose-600 dark:text-rose-400"
-                                            >
-                                              {err}
+                                      >
+                                        <td className="px-2 py-1.5 align-top">
+                                          <input
+                                            type="text"
+                                            value={row.courseCode}
+                                            onChange={(e) => {
+                                              const nextCode = e.target.value;
+                                              updateDraft(row.tempId, {
+                                                courseCode: nextCode,
+                                                defaultCategory:
+                                                  inferCurriculumSubjectCategory(
+                                                    nextCode,
+                                                    row.courseName
+                                                  ),
+                                              });
+                                            }}
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs font-semibold"
+                                          />
+                                        </td>
+                                        <td className="px-2 py-1.5 align-top">
+                                          <input
+                                            type="text"
+                                            value={row.courseName}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                courseName: e.target.value,
+                                              })
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs"
+                                          />
+                                          {issue && (
+                                            <div className="mt-1 space-y-0.5 text-[11px]">
+                                              {issue.errors.map((err, i) => (
+                                                <div
+                                                  key={i}
+                                                  className="text-rose-600 dark:text-rose-400"
+                                                >
+                                                  {err}
+                                                </div>
+                                              ))}
+                                              {issue.warnings.map((w, i) => (
+                                                <div
+                                                  key={i}
+                                                  className="text-amber-600 dark:text-amber-400"
+                                                >
+                                                  {w}
+                                                </div>
+                                              ))}
                                             </div>
-                                          ))}
-                                          {issue.warnings.map((w, i) => (
-                                            <div
-                                              key={i}
-                                              className="text-amber-600 dark:text-amber-400"
+                                          )}
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          <select
+                                            value={row.yearLevel}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                yearLevel: Number(
+                                                  e.target.value
+                                                ),
+                                              })
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                          >
+                                            {[1, 2, 3, 4, 5, 6].map((y) => (
+                                              <option key={y} value={y}>
+                                                Yr {y}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          <select
+                                            value={row.semesterType}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                semesterType: e.target
+                                                  .value as GradeSemesterType,
+                                              })
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                          >
+                                            <option value="1st">1st</option>
+                                            <option value="2nd">2nd</option>
+                                            <option value="midyear">
+                                              Midyear
+                                            </option>
+                                          </select>
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            min="0.5"
+                                            max="30"
+                                            value={row.units}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                units: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs tabular-nums"
+                                          />
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          {trackOptions.length > 0 ? (
+                                            <select
+                                              value={row.specialization ?? ""}
+                                              onChange={(e) =>
+                                                updateDraft(row.tempId, {
+                                                  specialization:
+                                                    e.target.value || null,
+                                                })
+                                              }
+                                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs font-medium"
                                             >
-                                              {w}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <select
-                                        value={row.yearLevel}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            yearLevel: Number(e.target.value),
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                                      >
-                                        {[1, 2, 3, 4, 5, 6].map((y) => (
-                                          <option key={y} value={y}>
-                                            Yr {y}
-                                          </option>
-                                        ))}
-                                      </select>
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <select
-                                        value={row.semesterType}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            semesterType: e.target
-                                              .value as GradeSemesterType,
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                                      >
-                                        <option value="1st">1st</option>
-                                        <option value="2nd">2nd</option>
-                                        <option value="midyear">Midyear</option>
-                                      </select>
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <input
-                                        type="number"
-                                        step="0.5"
-                                        min="0.5"
-                                        max="30"
-                                        value={row.units}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            units: Number(e.target.value),
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs tabular-nums"
-                                      />
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <input
-                                        type="text"
-                                        value={row.specialization ?? ""}
-                                        placeholder="All"
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            specialization:
-                                              e.target.value.trim() || null,
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs uppercase"
-                                      />
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <select
-                                        value={row.defaultCategory}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            defaultCategory: e.target
-                                              .value as ScheduleCategory,
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                                      >
-                                        <option value="major">Major</option>
-                                        <option value="minor">Minor</option>
-                                        <option value="internship">
-                                          Internship
-                                        </option>
-                                        <option value="other">Other</option>
-                                      </select>
-                                    </td>
-                                    <td className="px-1.5 py-2 text-center align-top">
-                                      <input
-                                        type="checkbox"
-                                        checked={row.isAcademic}
-                                        onChange={(e) =>
-                                          updateDraft(row.tempId, {
-                                            isAcademic: e.target.checked,
-                                          })
-                                        }
-                                        className="h-4 w-4 rounded accent-rose-600 cursor-pointer"
-                                      />
-                                    </td>
-                                    <td className="px-1.5 py-1.5 align-top">
-                                      <button
-                                        type="button"
-                                        onClick={() => removeDraft(row.tempId)}
-                                        aria-label="Remove row"
-                                        className="h-7 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 inline-flex items-center justify-center cursor-pointer"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
+                                              <option value="">Core</option>
+                                              {trackOptions.map((track) => (
+                                                <option
+                                                  key={track}
+                                                  value={track}
+                                                >
+                                                  {track}
+                                                </option>
+                                              ))}
+                                            </select>
+                                          ) : (
+                                            <input
+                                              type="text"
+                                              value={row.specialization ?? ""}
+                                              placeholder="Core"
+                                              onChange={(e) =>
+                                                updateDraft(row.tempId, {
+                                                  specialization:
+                                                    e.target.value.trim() ||
+                                                    null,
+                                                })
+                                              }
+                                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs uppercase"
+                                            />
+                                          )}
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          <select
+                                            value={row.defaultCategory}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                defaultCategory: e.target
+                                                  .value as ScheduleCategory,
+                                              })
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                          >
+                                            <option value="major">Major</option>
+                                            <option value="minor">Minor</option>
+                                            <option value="internship">
+                                              Internship
+                                            </option>
+                                            <option value="other">Other</option>
+                                          </select>
+                                        </td>
+                                        <td className="px-1.5 py-2 text-center align-top">
+                                          <input
+                                            type="checkbox"
+                                            checked={row.isAcademic}
+                                            onChange={(e) =>
+                                              updateDraft(row.tempId, {
+                                                isAcademic: e.target.checked,
+                                              })
+                                            }
+                                            className="h-4 w-4 rounded accent-rose-600 cursor-pointer"
+                                          />
+                                        </td>
+                                        <td className="px-1.5 py-1.5 align-top">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              removeDraft(row.tempId)
+                                            }
+                                            aria-label="Remove row"
+                                            className="h-7 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 inline-flex items-center justify-center cursor-pointer"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </Fragment>
+                              ))}
                             </tbody>
                           </table>
                         </div>

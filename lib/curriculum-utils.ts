@@ -33,6 +33,42 @@ export function normalizeCourseCodeKey(code: string): string {
     .toUpperCase();
 }
 
+const BSIT_SPECIALIZATION_NUMBERS: Record<string, number> = {
+  IT304: 1,
+  IT305: 2,
+  IT306: 3,
+  IT307: 4,
+  IT308: 5,
+  IT401: 6,
+  IT402: 7,
+};
+
+/**
+ * Determine the Specialization / Elective number (1..7) for a subject,
+ * either from its descriptive title ("Specialization 6: ...") or from
+ * canonical BSIT specialization course codes (IT 304W/D/I -> 1 .. IT 402W/D/I -> 7).
+ */
+export function getSpecializationNumber(
+  courseCode: string,
+  courseName?: string | null
+): number | null {
+  if (courseName) {
+    const match = courseName.match(/\b(?:Specialization|Elective)\s+(\d+)\b/i);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  }
+
+  const key = normalizeCourseCodeKey(courseCode);
+  const codeMatch = key.match(/^(IT\d{3})[WDI]$/);
+  if (codeMatch && codeMatch[1] in BSIT_SPECIALIZATION_NUMBERS) {
+    return BSIT_SPECIALIZATION_NUMBERS[codeMatch[1]];
+  }
+
+  return null;
+}
+
 export function inferCurriculumSubjectCategory(
   courseCode: string,
   courseName?: string | null,

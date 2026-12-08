@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { BookMarked, Check, ChevronDown, Keyboard, Search } from "lucide-react";
 import {
   filterAndGroupCurriculumSubjects,
+  getSpecializationNumber,
   normalizeCourseCodeKey,
 } from "@/lib/curriculum-utils";
 import type {
@@ -275,6 +276,10 @@ export function SubjectCombobox({
                         const isSelected =
                           normalizeCourseCodeKey(value) ===
                           normalizeCourseCodeKey(subject.course_code);
+                        const specNum = getSpecializationNumber(
+                          subject.course_code,
+                          subject.course_name
+                        );
                         return (
                           <button
                             key={subject.id}
@@ -299,6 +304,32 @@ export function SubjectCombobox({
                                     {subject.specialization}
                                   </span>
                                 )}
+                                {specNum !== null && (
+                                  <span className="px-1.5 py-0.2 rounded bg-violet-50 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 text-[10px] font-semibold">
+                                    Spec {specNum}
+                                  </span>
+                                )}
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
+                                    subject.default_category === "major"
+                                      ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                                      : subject.default_category === "minor"
+                                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                                        : subject.default_category ===
+                                            "internship"
+                                          ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                                          : "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300"
+                                  }`}
+                                >
+                                  {subject.default_category === "major"
+                                    ? "Major"
+                                    : subject.default_category === "minor"
+                                      ? "Minor"
+                                      : subject.default_category ===
+                                          "internship"
+                                        ? "Internship"
+                                        : "Other"}
+                                </span>
                                 <span className="text-[10px] text-slate-400 tabular-nums">
                                   {subject.units}u
                                 </span>
