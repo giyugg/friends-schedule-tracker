@@ -25,6 +25,9 @@ async function GradesContent({
     <GradesView
       initialTerms={bundle.gradeTerms}
       migrationRequired={bundle.migrationRequired}
+      curricula={bundle.curricula}
+      detectedProgramCode={bundle.detectedProgramCode}
+      detectedSpecialization={bundle.detectedSpecialization}
     />
   );
 }

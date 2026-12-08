@@ -58,3 +58,11 @@ export function revalidateProfileRequests() {
   updateTag("profile");
   revalidateScheduleViews();
 }
+
+export function revalidateCurricula() {
+  updateTag("curricula");
+  updateTag("schedules");
+  updateTag("grades");
+  revalidateScheduleViews();
+  revalidatePath("/grades");
+}

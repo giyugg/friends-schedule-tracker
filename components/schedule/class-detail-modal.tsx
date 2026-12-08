@@ -81,6 +81,11 @@ export function ClassDetailModal({
               <h3 className="text-xl font-bold tracking-tight">
                 {entry.course_code}
               </h3>
+              {entry.course_name && (
+                <p className="text-sm font-medium opacity-90 mt-0.5 leading-snug">
+                  {entry.course_name}
+                </p>
+              )}
             </div>
             <button
               type="button"

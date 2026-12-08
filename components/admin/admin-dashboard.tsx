@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  BookMarked,
   BookOpen,
   Building2,
   CalendarPlus,
@@ -18,12 +19,14 @@ import {
   type AdminTab,
   type Profile,
   type ProfileChangeRequestWithUser,
+  type ProgramCurriculumWithSubjects,
   type ScheduleEntry,
   type SectionWithMembers,
   type Semester,
   type VisibilityGroupWithMembers,
 } from "@/lib/types";
 import { AccountsTab } from "./tabs/accounts-tab";
+import { CurriculumTab } from "./tabs/curriculum-tab";
 import { DirectoryTab } from "./tabs/directory-tab";
 import { RequestsTab } from "./tabs/requests-tab";
 import { SchedulesTab } from "./tabs/schedules-tab";
@@ -33,6 +36,7 @@ import { SemestersTab } from "./tabs/semesters-tab";
 const TAB_ICONS: Record<AdminTab, typeof BookOpen> = {
   schedules: BookOpen,
   sections: Layers,
+  curriculum: BookMarked,
   directory: Building2,
   accounts: Users,
   requests: UserCheck,
@@ -45,6 +49,8 @@ interface AdminDashboardProps {
   activeSemester: Semester | null;
   sections: SectionWithMembers[];
   entries: ScheduleEntry[];
+  curricula: ProgramCurriculumWithSubjects[];
+  curriculaMigrationRequired?: boolean;
   profiles: Profile[];
   visibilityGroups: VisibilityGroupWithMembers[];
   profileRequests: ProfileChangeRequestWithUser[];
@@ -62,6 +68,8 @@ export function AdminDashboard({
   activeSemester,
   sections,
   entries,
+  curricula,
+  curriculaMigrationRequired = false,
   profiles,
   visibilityGroups,
   profileRequests,
@@ -160,7 +168,17 @@ export function AdminDashboard({
           activeSemester={activeSemester}
           sections={sections}
           entries={entries}
+          curricula={curricula}
           initialSectionId={sectionParam ?? undefined}
+          isPending={isPending}
+          runAction={runAction}
+        />
+      )}
+
+      {tab === "curriculum" && (
+        <CurriculumTab
+          curricula={curricula}
+          migrationRequired={curriculaMigrationRequired}
           isPending={isPending}
           runAction={runAction}
         />

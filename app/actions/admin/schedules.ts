@@ -19,6 +19,7 @@ export async function saveScheduleEntryAction(input: {
   startTime: string;
   endTime: string;
   courseCode: string;
+  courseName?: string;
   instructor: string;
   location: string;
   category: ScheduleCategory;
@@ -61,7 +62,8 @@ export async function saveScheduleEntryAction(input: {
     };
   }
 
-  const payload = {
+  const trimmedCourseName = input.courseName?.trim() || null;
+  const payload: Record<string, unknown> = {
     section_id: input.sectionId,
     day_of_week: input.dayOfWeek,
     start_time: input.startTime,
@@ -76,6 +78,9 @@ export async function saveScheduleEntryAction(input: {
     modality: input.modality,
     color_override: input.colorOverride || null,
   };
+  if (input.courseName !== undefined) {
+    payload.course_name = trimmedCourseName;
+  }
 
   if (input.id) {
     const { error } = await supabase
@@ -117,6 +122,7 @@ export interface BulkScheduleEntryInput {
   startTime: string;
   endTime: string;
   courseCode: string;
+  courseName?: string;
   instructor: string;
   location: string;
   category: ScheduleCategory;
@@ -159,6 +165,7 @@ export async function bulkSaveScheduleEntriesAction(input: {
     startMins: number;
     endMins: number;
     courseCode: string;
+    courseName: string | null;
     instructor: string | null;
     location: string | null;
     category: ScheduleCategory;
@@ -199,6 +206,7 @@ export async function bulkSaveScheduleEntriesAction(input: {
       startMins,
       endMins,
       courseCode,
+      courseName: item.courseName?.trim() || null,
       instructor: item.instructor.trim() || null,
       location:
         item.modality === "online"
@@ -264,6 +272,7 @@ export async function bulkSaveScheduleEntriesAction(input: {
     start_time: entry.startTime,
     end_time: entry.endTime,
     course_code: entry.courseCode,
+    ...(entry.courseName ? { course_name: entry.courseName } : {}),
     instructor: entry.instructor,
     location: entry.location,
     category: entry.category,

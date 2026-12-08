@@ -5,12 +5,15 @@ import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from "./supabase/config";
 import type {
+  CurriculumSubject,
   GradeEntry,
   GradeTerm,
   GradeTermWithEntries,
   Profile,
   ProfileChangeRequest,
   ProfileChangeRequestWithUser,
+  ProgramCurriculum,
+  ProgramCurriculumWithSubjects,
   ScheduleEntry,
   SectionMember,
   SectionWithMembers,
@@ -20,14 +23,88 @@ import type {
 } from "./types";
 import { sortGradeTerms } from "./grades-utils";
 import { sortSections } from "./academic-catalog";
+import {
+  buildCurriculaByProgramMap,
+  resolveScheduleEntryCourseName,
+  sortCurriculumSubjects,
+} from "./curriculum-utils";
 import { resolveActiveSemester } from "./schedule-utils";
 
 type RawGradeEntryRow = Omit<GradeEntry, "units"> & {
   units: number | string;
 };
 
+type RawCurriculumSubjectRow = Omit<CurriculumSubject, "units"> & {
+  units: number | string;
+};
+
 function isMissingTableError(error: { code?: string } | null): boolean {
   return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+export interface CurriculaBundle {
+  curricula: ProgramCurriculumWithSubjects[];
+  migrationRequired: boolean;
+}
+
+export async function getCurriculaBundle(): Promise<CurriculaBundle> {
+  "use cache: private";
+  cacheLife({ stale: 300 });
+  cacheTag("curricula");
+
+  if (!isSupabaseConfigured()) {
+    return { curricula: [], migrationRequired: false };
+  }
+
+  const supabase = await createClient();
+
+  const [
+    { data: curriculaData, error: curriculaError },
+    { data: subjectsData, error: subjectsError },
+  ] = await Promise.all([
+    supabase
+      .from("program_curricula")
+      .select("*")
+      .order("program_code", { ascending: true }),
+    supabase
+      .from("curriculum_subjects")
+      .select("*")
+      .order("year_level", { ascending: true })
+      .order("semester_type", { ascending: true })
+      .order("display_order", { ascending: true })
+      .order("course_code", { ascending: true }),
+  ]);
+
+  if (isMissingTableError(curriculaError) || isMissingTableError(subjectsError)) {
+    return { curricula: [], migrationRequired: true };
+  }
+
+  if (curriculaError) {
+    console.error("[getCurriculaBundle] curricula query failed:", curriculaError.message);
+  }
+  if (subjectsError) {
+    console.error("[getCurriculaBundle] subjects query failed:", subjectsError.message);
+  }
+
+  const subjectsByCurriculum = new Map<string, CurriculumSubject[]>();
+  for (const raw of (subjectsData ?? []) as RawCurriculumSubjectRow[]) {
+    const subject: CurriculumSubject = {
+      ...raw,
+      units: Number(raw.units),
+    };
+    const list = subjectsByCurriculum.get(subject.curriculum_id) ?? [];
+    list.push(subject);
+    subjectsByCurriculum.set(subject.curriculum_id, list);
+  }
+
+  const curricula: ProgramCurriculumWithSubjects[] = (
+    (curriculaData ?? []) as ProgramCurriculum[]
+  ).map((curr) => ({
+    ...curr,
+    subjects: sortCurriculumSubjects(subjectsByCurriculum.get(curr.id) ?? []),
+  }));
+
+  return { curricula, migrationRequired: false };
 }
 
 function assembleGradeTerms(
@@ -146,6 +223,8 @@ export interface ScheduleBundle {
   entries: ScheduleEntry[];
   profiles: Profile[];
   visibilityGroups: VisibilityGroupWithMembers[];
+  curricula: ProgramCurriculumWithSubjects[];
+  curriculaMigrationRequired: boolean;
 }
 
 export interface GroupDashboardBundle {
@@ -163,7 +242,7 @@ export async function getScheduleBundle(
 ): Promise<ScheduleBundle> {
   "use cache: private";
   cacheLife({ stale: 300 });
-  cacheTag("semesters", "sections", "schedules", "groups", "profiles");
+  cacheTag("semesters", "sections", "schedules", "groups", "profiles", "curricula");
 
   if (!isSupabaseConfigured()) {
     return {
@@ -173,18 +252,22 @@ export async function getScheduleBundle(
       entries: [],
       profiles: [],
       visibilityGroups: [],
+      curricula: [],
+      curriculaMigrationRequired: false,
     };
   }
 
   const supabase = await createClient();
 
-  const [shell, { data: profilesData, error: profilesError }] = await Promise.all([
-    getShellData(),
-    supabase
-      .from("profiles")
-      .select("*")
-      .order("display_name", { ascending: true }),
-  ]);
+  const [shell, curriculaBundle, { data: profilesData, error: profilesError }] =
+    await Promise.all([
+      getShellData(),
+      getCurriculaBundle(),
+      supabase
+        .from("profiles")
+        .select("*")
+        .order("display_name", { ascending: true }),
+    ]);
 
   if (profilesError) {
     console.error("[getScheduleBundle] profiles query failed:", profilesError.message);
@@ -202,6 +285,8 @@ export async function getScheduleBundle(
       entries: [],
       profiles,
       visibilityGroups,
+      curricula: curriculaBundle.curricula,
+      curriculaMigrationRequired: curriculaBundle.migrationRequired,
     };
   }
 
@@ -226,6 +311,8 @@ export async function getScheduleBundle(
       entries: [],
       profiles,
       visibilityGroups,
+      curricula: curriculaBundle.curricula,
+      curriculaMigrationRequired: curriculaBundle.migrationRequired,
     };
   }
 
@@ -285,7 +372,21 @@ export async function getScheduleBundle(
     }))
   );
 
-  const entries = (entriesData ?? []) as ScheduleEntry[];
+  const sectionsById = new Map(sections.map((s) => [s.id, s]));
+  const curriculaByProgram = buildCurriculaByProgramMap(
+    curriculaBundle.curricula
+  );
+
+  const entries: ScheduleEntry[] = ((entriesData ?? []) as ScheduleEntry[]).map(
+    (entry) => {
+      const resolvedName = resolveScheduleEntryCourseName(
+        entry,
+        sectionsById.get(entry.section_id),
+        curriculaByProgram
+      );
+      return resolvedName ? { ...entry, course_name: resolvedName } : entry;
+    }
+  );
 
   return {
     semesters,
@@ -294,6 +395,8 @@ export async function getScheduleBundle(
     entries,
     profiles,
     visibilityGroups,
+    curricula: curriculaBundle.curricula,
+    curriculaMigrationRequired: curriculaBundle.migrationRequired,
   };
 }
 
@@ -343,6 +446,9 @@ export interface GradesBundle {
   visibilityGroups: VisibilityGroupWithMembers[];
   gradeTerms: GradeTermWithEntries[];
   migrationRequired: boolean;
+  curricula: ProgramCurriculumWithSubjects[];
+  detectedProgramCode: string | null;
+  detectedSpecialization: string | null;
 }
 
 export async function getGradesBundle(
@@ -351,7 +457,7 @@ export async function getGradesBundle(
 ): Promise<GradesBundle> {
   "use cache: private";
   cacheLife({ stale: 300 });
-  cacheTag("semesters", "groups", "grades");
+  cacheTag("semesters", "groups", "grades", "sections", "curricula");
 
   if (!isSupabaseConfigured()) {
     return {
@@ -360,6 +466,9 @@ export async function getGradesBundle(
       visibilityGroups: [],
       gradeTerms: [],
       migrationRequired: false,
+      curricula: [],
+      detectedProgramCode: null,
+      detectedSpecialization: null,
     };
   }
 
@@ -367,10 +476,13 @@ export async function getGradesBundle(
 
   const [
     shell,
+    curriculaBundle,
     { data: termsData, error: termsError },
     { data: entriesData, error: entriesError },
+    { data: memberSectionsData },
   ] = await Promise.all([
     getShellData(),
+    getCurriculaBundle(),
     supabase
       .from("grade_terms")
       .select("*")
@@ -382,10 +494,61 @@ export async function getGradesBundle(
       .eq("user_id", userId)
       .order("display_order", { ascending: true })
       .order("created_at", { ascending: true }),
+    supabase
+      .from("section_members")
+      .select(
+        "section_id, sections(semester_id, program_code, specialization, created_at)"
+      )
+      .eq("user_id", userId),
   ]);
 
   const { semesters, visibilityGroups } = shell;
   const activeSemester = resolveActiveSemester(semesters, requestedSemesterId);
+
+  // Detect student's program & specialization from their active (or latest) section
+  let detectedProgramCode: string | null = null;
+  let detectedSpecialization: string | null = null;
+  const rawMemberSections = (memberSectionsData ?? []) as Array<{
+    section_id: string;
+    sections:
+      | {
+          semester_id: string;
+          program_code: string | null;
+          specialization: string | null;
+          created_at: string;
+        }
+      | Array<{
+          semester_id: string;
+          program_code: string | null;
+          specialization: string | null;
+          created_at: string;
+        }>
+      | null;
+  }>;
+
+  const userSections = rawMemberSections
+    .flatMap((row) =>
+      Array.isArray(row.sections)
+        ? row.sections
+        : row.sections
+          ? [row.sections]
+          : []
+    )
+    .filter((s) => Boolean(s.program_code));
+
+  const activeSec = activeSemester
+    ? userSections.find((s) => s.semester_id === activeSemester.id)
+    : undefined;
+  const bestSec =
+    activeSec ??
+    [...userSections].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at)
+    )[0];
+
+  if (bestSec) {
+    detectedProgramCode = bestSec.program_code;
+    detectedSpecialization = bestSec.specialization;
+  }
 
   if (isMissingTableError(termsError) || isMissingTableError(entriesError)) {
     return {
@@ -394,6 +557,9 @@ export async function getGradesBundle(
       visibilityGroups,
       gradeTerms: [],
       migrationRequired: true,
+      curricula: curriculaBundle.curricula,
+      detectedProgramCode,
+      detectedSpecialization,
     };
   }
 
@@ -408,6 +574,9 @@ export async function getGradesBundle(
     visibilityGroups,
     gradeTerms,
     migrationRequired: false,
+    curricula: curriculaBundle.curricula,
+    detectedProgramCode,
+    detectedSpecialization,
   };
 }
 
