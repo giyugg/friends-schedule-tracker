@@ -163,6 +163,14 @@ export const COLOR_PRESETS: Record<
   },
 };
 
+export function inferCourseCategory(courseCode: string): ScheduleCategory {
+  const normalized = courseCode.trim().toUpperCase();
+  if (!normalized) return "major";
+  if (normalized.startsWith("INTERN")) return "internship";
+  if (normalized.startsWith("I") || normalized.startsWith("C")) return "major";
+  return "minor";
+}
+
 export function resolveColorKey(
   category: ScheduleCategory,
   modality: ScheduleModality,

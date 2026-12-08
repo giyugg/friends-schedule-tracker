@@ -315,3 +315,224 @@ export async function deleteGradeTermAction(
     message: "Semester deleted.",
   };
 }
+
+export async function importGradeTermAction(input: {
+  academicYear: string;
+  semesterType: GradeSemesterType;
+  yearLevel: number;
+  entries: GradeEntryInput[];
+  lockAfterSave: boolean;
+}): Promise<GradeActionResult> {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+
+  const academicYear = input.academicYear.trim();
+  const parsedAy = parseAcademicYear(academicYear);
+  if (!parsedAy || parsedAy.end !== parsedAy.start + 1) {
+    return {
+      ok: false,
+      error: "Academic Year must be in YYYY-YYYY format (e.g., 2026-2027).",
+    };
+  }
+
+  if (!["1st", "2nd", "midyear"].includes(input.semesterType)) {
+    return { ok: false, error: "Invalid semester type." };
+  }
+
+  const yearLevel = Math.trunc(Number(input.yearLevel));
+  if (!Number.isFinite(yearLevel) || yearLevel < 1 || yearLevel > 6) {
+    return { ok: false, error: "Year level must be between 1 and 6." };
+  }
+
+  if (!input.entries || input.entries.length === 0) {
+    return {
+      ok: false,
+      error: "Add at least one subject before saving imported grades.",
+    };
+  }
+
+  // Validate all entries before mutating anything
+  const sanitizedEntries: Array<{
+    course_code: string;
+    course_name: string;
+    units: number;
+    grade_value: GradeValue;
+    is_academic: boolean;
+    display_order: number;
+  }> = [];
+
+  for (let i = 0; i < input.entries.length; i++) {
+    const row = input.entries[i];
+    const courseCode = row.courseCode.trim();
+    const courseName = row.courseName.trim();
+    const units = Number(row.units);
+
+    if (!courseCode) {
+      return { ok: false, error: `Row ${i + 1}: Course code is required.` };
+    }
+    if (!Number.isFinite(units) || units <= 0 || units > 30) {
+      return {
+        ok: false,
+        error: `Row ${i + 1} (${courseCode}): Units must be between 0.5 and 30.`,
+      };
+    }
+    if (!VALID_GRADE_VALUES.has(row.gradeValue)) {
+      return {
+        ok: false,
+        error: `Row ${i + 1} (${courseCode}): Invalid grade value.`,
+      };
+    }
+
+    sanitizedEntries.push({
+      course_code: courseCode,
+      course_name: courseName,
+      units: Math.round(units * 100) / 100,
+      grade_value: row.gradeValue,
+      is_academic: Boolean(row.isAcademic),
+      display_order: i,
+    });
+  }
+
+  // Check if this user already has a term for (academicYear, semesterType)
+  const { data: existingTerm, error: lookupError } = await supabase
+    .from("grade_terms")
+    .select("id, is_locked, year_level")
+    .eq("user_id", profile.id)
+    .eq("academic_year", academicYear)
+    .eq("semester_type", input.semesterType)
+    .maybeSingle();
+
+  if (lookupError) {
+    return {
+      ok: false,
+      error: lookupError.message || "Failed to look up existing semester.",
+    };
+  }
+
+  let termId: string;
+  let createdNewTerm = false;
+
+  if (existingTerm) {
+    if (existingTerm.is_locked) {
+      return {
+        ok: false,
+        error:
+          "This semester is locked. Unlock it first before importing new grades into it.",
+      };
+    }
+    termId = existingTerm.id;
+    if (existingTerm.year_level !== yearLevel) {
+      await supabase
+        .from("grade_terms")
+        .update({ year_level: yearLevel })
+        .eq("id", termId)
+        .eq("user_id", profile.id);
+    }
+  } else {
+    const { data: created, error: createError } = await supabase
+      .from("grade_terms")
+      .insert({
+        user_id: profile.id,
+        academic_year: academicYear,
+        semester_type: input.semesterType,
+        year_level: yearLevel,
+        is_locked: false,
+      })
+      .select("id")
+      .single();
+
+    if (createError || !created) {
+      return {
+        ok: false,
+        error: createError?.message ?? "Failed to create semester.",
+      };
+    }
+    termId = created.id;
+    createdNewTerm = true;
+  }
+
+  const { data: previousRows, error: fetchPrevError } = await supabase
+    .from("grade_entries")
+    .select("id")
+    .eq("term_id", termId)
+    .eq("user_id", profile.id);
+
+  if (fetchPrevError) {
+    return {
+      ok: false,
+      error: fetchPrevError.message || "Failed to read existing grade entries.",
+    };
+  }
+
+  const previousIds = (previousRows ?? []).map((r) => r.id);
+
+  const payloads = sanitizedEntries.map((entry) => ({
+    ...entry,
+    term_id: termId,
+    user_id: profile.id,
+  }));
+
+  const { error: insertError } = await supabase
+    .from("grade_entries")
+    .insert(payloads);
+
+  if (insertError) {
+    return {
+      ok: false,
+      error: insertError.message || "Failed to save imported grades.",
+    };
+  }
+
+  if (previousIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("grade_entries")
+      .delete()
+      .in("id", previousIds)
+      .eq("term_id", termId)
+      .eq("user_id", profile.id);
+
+    if (deleteError) {
+      return {
+        ok: false,
+        error:
+          deleteError.message || "Failed to clean up previous grade entries.",
+      };
+    }
+  }
+
+  if (input.lockAfterSave) {
+    const { error: lockError } = await supabase
+      .from("grade_terms")
+      .update({
+        is_locked: true,
+        locked_at: new Date().toISOString(),
+      })
+      .eq("id", termId)
+      .eq("user_id", profile.id);
+
+    if (lockError) {
+      return {
+        ok: false,
+        error:
+          lockError.message || "Grades imported, but failed to lock semester.",
+      };
+    }
+  }
+
+  updateTag("grades");
+  revalidatePath("/grades");
+  revalidatePath("/profile");
+
+  const semLabel =
+    input.semesterType === "midyear"
+      ? "Midyear"
+      : `${input.semesterType} Semester`;
+  const actionVerb = createdNewTerm ? "Imported" : "Updated";
+  return {
+    ok: true,
+    termId,
+    message: input.lockAfterSave
+      ? `${actionVerb} ${payloads.length} subjects for AY ${academicYear} (${semLabel}) and locked.`
+      : `${actionVerb} ${payloads.length} subjects for AY ${academicYear} (${semLabel}) as draft.`,
+  };
+}
