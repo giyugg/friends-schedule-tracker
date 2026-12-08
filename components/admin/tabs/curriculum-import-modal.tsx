@@ -5,6 +5,8 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   FileUp,
   Loader2,
   Plus,
@@ -25,7 +27,10 @@ import {
   validateCurriculumDrafts,
   type ParsedCurriculumSubjectDraft,
 } from "@/lib/curriculum-import-parser";
-import { inferCurriculumSubjectCategory } from "@/lib/curriculum-utils";
+import {
+  formatCurriculumTermLabel,
+  inferCurriculumSubjectCategory,
+} from "@/lib/curriculum-utils";
 import type {
   GradeSemesterType,
   ProgramCurriculumWithSubjects,
@@ -73,6 +78,10 @@ export function CurriculumImportModal({
   const [parserWarnings, setParserWarnings] = useState<string[]>([]);
   const [showRawText, setShowRawText] = useState(false);
   const [rawText, setRawText] = useState("");
+  const [selectedTermFilter, setSelectedTermFilter] = useState<string>("ALL");
+  const [collapsedTerms, setCollapsedTerms] = useState<Record<string, boolean>>(
+    {}
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -101,6 +110,8 @@ export function CurriculumImportModal({
     setParserWarnings([]);
     setShowRawText(false);
     setRawText("");
+    setSelectedTermFilter("ALL");
+    setCollapsedTerms({});
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -115,6 +126,69 @@ export function CurriculumImportModal({
   const validation = useMemo(
     () => validateCurriculumDrafts(drafts),
     [drafts]
+  );
+
+  const groupedDrafts = useMemo(() => {
+    const semOrder: Record<GradeSemesterType, number> = {
+      "1st": 1,
+      "2nd": 2,
+      midyear: 3,
+    };
+    const map = new Map<
+      string,
+      {
+        key: string;
+        yearLevel: number;
+        semesterType: GradeSemesterType;
+        label: string;
+        rows: ParsedCurriculumSubjectDraft[];
+        academicUnits: number;
+        nonAcademicUnits: number;
+        errorCount: number;
+        warningCount: number;
+      }
+    >();
+
+    for (const row of drafts) {
+      const key = `${row.yearLevel}-${row.semesterType}`;
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          yearLevel: row.yearLevel,
+          semesterType: row.semesterType,
+          label: formatCurriculumTermLabel(row.yearLevel, row.semesterType),
+          rows: [],
+          academicUnits: 0,
+          nonAcademicUnits: 0,
+          errorCount: 0,
+          warningCount: 0,
+        };
+        map.set(key, group);
+      }
+      group.rows.push(row);
+      const u = Number.isFinite(row.units) ? row.units : 0;
+      if (row.isAcademic) group.academicUnits += u;
+      else group.nonAcademicUnits += u;
+      const issue = validation.issuesByTempId[row.tempId];
+      if (issue) {
+        group.errorCount += issue.errors.length;
+        group.warningCount += issue.warnings.length;
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.yearLevel !== b.yearLevel) return a.yearLevel - b.yearLevel;
+      return semOrder[a.semesterType] - semOrder[b.semesterType];
+    });
+  }, [drafts, validation]);
+
+  const visibleGroups = useMemo(
+    () =>
+      selectedTermFilter === "ALL"
+        ? groupedDrafts
+        : groupedDrafts.filter((g) => g.key === selectedTermFilter),
+    [groupedDrafts, selectedTermFilter]
   );
 
   const handleFile = async (file: File) => {
@@ -170,21 +244,28 @@ export function CurriculumImportModal({
     setDrafts((prev) => prev.filter((d) => d.tempId !== tempId));
   };
 
-  const addBlankDraft = () => {
+  const addBlankDraft = (
+    yearLevel = 1,
+    semesterType: GradeSemesterType = "1st"
+  ) => {
     setDrafts((prev) => [
       ...prev,
       {
         tempId: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         courseCode: "",
         courseName: "",
-        yearLevel: 1,
-        semesterType: "1st",
+        yearLevel,
+        semesterType,
         units: 3,
         isAcademic: true,
         specialization: null,
         defaultCategory: "major",
       },
     ]);
+  };
+
+  const toggleTermCollapse = (key: string) => {
+    setCollapsedTerms((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleSave = () => {
@@ -467,7 +548,7 @@ export function CurriculumImportModal({
                   </button>
                   <button
                     type="button"
-                    onClick={addBlankDraft}
+                    onClick={() => addBlankDraft()}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -495,195 +576,322 @@ export function CurriculumImportModal({
                 </div>
               )}
 
-              {/* Editable Review Table */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-950 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                    <tr>
-                      <th className="px-2.5 py-2.5 w-28">Code</th>
-                      <th className="px-2.5 py-2.5 min-w-56">
-                        Descriptive Title
-                      </th>
-                      <th className="px-2 py-2.5 w-20">Year</th>
-                      <th className="px-2 py-2.5 w-24">Sem</th>
-                      <th className="px-2 py-2.5 w-16">Units</th>
-                      <th className="px-2 py-2.5 w-20">Track</th>
-                      <th className="px-2 py-2.5 w-24">Category</th>
-                      <th className="px-2 py-2.5 w-16 text-center">Acad</th>
-                      <th className="px-2 py-2.5 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {drafts.map((row) => {
-                      const issue = validation.issuesByTempId[row.tempId];
-                      const hasError = (issue?.errors.length ?? 0) > 0;
-                      const hasWarn = (issue?.warnings.length ?? 0) > 0;
-                      return (
-                        <tr
-                          key={row.tempId}
-                          className={
-                            hasError
-                              ? "bg-rose-50/60 dark:bg-rose-950/20"
-                              : hasWarn
-                                ? "bg-amber-50/40 dark:bg-amber-950/15"
-                                : ""
-                          }
+              {/* Year & Semester Quick Filter Pills */}
+              {groupedDrafts.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTermFilter("ALL")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      selectedTermFilter === "ALL"
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    All Terms ({drafts.length})
+                  </button>
+                  {groupedDrafts.map((group) => {
+                    const isSelected = selectedTermFilter === group.key;
+                    return (
+                      <button
+                        key={group.key}
+                        type="button"
+                        onClick={() => setSelectedTermFilter(group.key)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          isSelected
+                            ? "bg-rose-600 text-white"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        }`}
+                      >
+                        <span>
+                          {group.yearLevel === 1
+                            ? "1st"
+                            : group.yearLevel === 2
+                              ? "2nd"
+                              : group.yearLevel === 3
+                                ? "3rd"
+                                : `${group.yearLevel}th`}{" "}
+                          Yr{" "}
+                          {group.semesterType === "1st"
+                            ? "1st Sem"
+                            : group.semesterType === "2nd"
+                              ? "2nd Sem"
+                              : "Midyear"}
+                        </span>
+                        <span className="opacity-75 tabular-nums">
+                          ({group.rows.length})
+                        </span>
+                        {group.errorCount > 0 && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Separated Editable Tables per Year & Semester */}
+              <div className="space-y-4">
+                {visibleGroups.map((group) => {
+                  const isCollapsed = Boolean(collapsedTerms[group.key]);
+                  return (
+                    <div
+                      key={group.key}
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900"
+                    >
+                      {/* Term Header */}
+                      <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleTermCollapse(group.key)}
+                          className="flex items-center gap-2 text-left cursor-pointer"
                         >
-                          <td className="px-2 py-1.5 align-top">
-                            <input
-                              type="text"
-                              value={row.courseCode}
-                              onChange={(e) => {
-                                const nextCode = e.target.value;
-                                updateDraft(row.tempId, {
-                                  courseCode: nextCode,
-                                  defaultCategory:
-                                    inferCurriculumSubjectCategory(
-                                      nextCode,
-                                      row.courseName
-                                    ),
-                                });
-                              }}
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs font-semibold"
-                            />
-                          </td>
-                          <td className="px-2 py-1.5 align-top">
-                            <input
-                              type="text"
-                              value={row.courseName}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  courseName: e.target.value,
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs"
-                            />
-                            {issue && (
-                              <div className="mt-1 space-y-0.5 text-[11px]">
-                                {issue.errors.map((err, i) => (
-                                  <div
-                                    key={i}
-                                    className="text-rose-600 dark:text-rose-400"
+                          {isCollapsed ? (
+                            <ChevronRight className="h-4 w-4 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-slate-400" />
+                          )}
+                          <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                            {group.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                            {group.rows.length}{" "}
+                            {group.rows.length === 1 ? "subject" : "subjects"}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            {group.academicUnits}u
+                            {group.nonAcademicUnits > 0
+                              ? ` (+${group.nonAcademicUnits} non-acad)`
+                              : ""}
+                          </span>
+                          {group.errorCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
+                              {group.errorCount} error
+                              {group.errorCount === 1 ? "" : "s"}
+                            </span>
+                          )}
+                          {group.warningCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                              {group.warningCount} warn
+                            </span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isCollapsed) toggleTermCollapse(group.key);
+                            addBlankDraft(group.yearLevel, group.semesterType);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add to Term
+                        </button>
+                      </div>
+
+                      {!isCollapsed && (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50/50 dark:bg-slate-950/50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200/80 dark:border-slate-800">
+                              <tr>
+                                <th className="px-2.5 py-2 w-28">Code</th>
+                                <th className="px-2.5 py-2 min-w-56">
+                                  Descriptive Title
+                                </th>
+                                <th className="px-2 py-2 w-20">Year</th>
+                                <th className="px-2 py-2 w-24">Sem</th>
+                                <th className="px-2 py-2 w-16">Units</th>
+                                <th className="px-2 py-2 w-20">Track</th>
+                                <th className="px-2 py-2 w-24">Category</th>
+                                <th className="px-2 py-2 w-16 text-center">
+                                  Acad
+                                </th>
+                                <th className="px-2 py-2 w-10"></th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                              {group.rows.map((row) => {
+                                const issue =
+                                  validation.issuesByTempId[row.tempId];
+                                const hasError =
+                                  (issue?.errors.length ?? 0) > 0;
+                                const hasWarn =
+                                  (issue?.warnings.length ?? 0) > 0;
+                                return (
+                                  <tr
+                                    key={row.tempId}
+                                    className={
+                                      hasError
+                                        ? "bg-rose-50/60 dark:bg-rose-950/20"
+                                        : hasWarn
+                                          ? "bg-amber-50/40 dark:bg-amber-950/15"
+                                          : ""
+                                    }
                                   >
-                                    {err}
-                                  </div>
-                                ))}
-                                {issue.warnings.map((w, i) => (
-                                  <div
-                                    key={i}
-                                    className="text-amber-600 dark:text-amber-400"
-                                  >
-                                    {w}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <select
-                              value={row.yearLevel}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  yearLevel: Number(e.target.value),
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                            >
-                              {[1, 2, 3, 4, 5, 6].map((y) => (
-                                <option key={y} value={y}>
-                                  Yr {y}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <select
-                              value={row.semesterType}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  semesterType: e.target
-                                    .value as GradeSemesterType,
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                            >
-                              <option value="1st">1st</option>
-                              <option value="2nd">2nd</option>
-                              <option value="midyear">Midyear</option>
-                            </select>
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="0.5"
-                              max="30"
-                              value={row.units}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  units: Number(e.target.value),
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs tabular-nums"
-                            />
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <input
-                              type="text"
-                              value={row.specialization ?? ""}
-                              placeholder="All"
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  specialization: e.target.value.trim() || null,
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs uppercase"
-                            />
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <select
-                              value={row.defaultCategory}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  defaultCategory: e.target
-                                    .value as ScheduleCategory,
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
-                            >
-                              <option value="major">Major</option>
-                              <option value="minor">Minor</option>
-                              <option value="internship">Internship</option>
-                              <option value="other">Other</option>
-                            </select>
-                          </td>
-                          <td className="px-1.5 py-2 text-center align-top">
-                            <input
-                              type="checkbox"
-                              checked={row.isAcademic}
-                              onChange={(e) =>
-                                updateDraft(row.tempId, {
-                                  isAcademic: e.target.checked,
-                                })
-                              }
-                              className="h-4 w-4 rounded accent-rose-600 cursor-pointer"
-                            />
-                          </td>
-                          <td className="px-1.5 py-1.5 align-top">
-                            <button
-                              type="button"
-                              onClick={() => removeDraft(row.tempId)}
-                              aria-label="Remove row"
-                              className="h-7 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 inline-flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                    <td className="px-2 py-1.5 align-top">
+                                      <input
+                                        type="text"
+                                        value={row.courseCode}
+                                        onChange={(e) => {
+                                          const nextCode = e.target.value;
+                                          updateDraft(row.tempId, {
+                                            courseCode: nextCode,
+                                            defaultCategory:
+                                              inferCurriculumSubjectCategory(
+                                                nextCode,
+                                                row.courseName
+                                              ),
+                                          });
+                                        }}
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs font-semibold"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-1.5 align-top">
+                                      <input
+                                        type="text"
+                                        value={row.courseName}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            courseName: e.target.value,
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs"
+                                      />
+                                      {issue && (
+                                        <div className="mt-1 space-y-0.5 text-[11px]">
+                                          {issue.errors.map((err, i) => (
+                                            <div
+                                              key={i}
+                                              className="text-rose-600 dark:text-rose-400"
+                                            >
+                                              {err}
+                                            </div>
+                                          ))}
+                                          {issue.warnings.map((w, i) => (
+                                            <div
+                                              key={i}
+                                              className="text-amber-600 dark:text-amber-400"
+                                            >
+                                              {w}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <select
+                                        value={row.yearLevel}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            yearLevel: Number(e.target.value),
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                      >
+                                        {[1, 2, 3, 4, 5, 6].map((y) => (
+                                          <option key={y} value={y}>
+                                            Yr {y}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <select
+                                        value={row.semesterType}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            semesterType: e.target
+                                              .value as GradeSemesterType,
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                      >
+                                        <option value="1st">1st</option>
+                                        <option value="2nd">2nd</option>
+                                        <option value="midyear">Midyear</option>
+                                      </select>
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <input
+                                        type="number"
+                                        step="0.5"
+                                        min="0.5"
+                                        max="30"
+                                        value={row.units}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            units: Number(e.target.value),
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs tabular-nums"
+                                      />
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <input
+                                        type="text"
+                                        value={row.specialization ?? ""}
+                                        placeholder="All"
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            specialization:
+                                              e.target.value.trim() || null,
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs uppercase"
+                                      />
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <select
+                                        value={row.defaultCategory}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            defaultCategory: e.target
+                                              .value as ScheduleCategory,
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs"
+                                      >
+                                        <option value="major">Major</option>
+                                        <option value="minor">Minor</option>
+                                        <option value="internship">
+                                          Internship
+                                        </option>
+                                        <option value="other">Other</option>
+                                      </select>
+                                    </td>
+                                    <td className="px-1.5 py-2 text-center align-top">
+                                      <input
+                                        type="checkbox"
+                                        checked={row.isAcademic}
+                                        onChange={(e) =>
+                                          updateDraft(row.tempId, {
+                                            isAcademic: e.target.checked,
+                                          })
+                                        }
+                                        className="h-4 w-4 rounded accent-rose-600 cursor-pointer"
+                                      />
+                                    </td>
+                                    <td className="px-1.5 py-1.5 align-top">
+                                      <button
+                                        type="button"
+                                        onClick={() => removeDraft(row.tempId)}
+                                        aria-label="Remove row"
+                                        className="h-7 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 inline-flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
