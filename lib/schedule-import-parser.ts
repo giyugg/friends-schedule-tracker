@@ -361,7 +361,6 @@ function extractHeaderMetadata(headerLines: readonly TextLine[]): {
 function looksLikeInstructorLine(line: string): boolean {
   if (ROOM_HINT_REGEX.test(line)) return false;
   if (ONLINE_CLASS_REGEX.test(line)) return false;
-  // Standard BulSU format: "Flores, Mavel S." or "Bernaldez, Orlando R." or "Pulumbarit, Jaime"
   if (/^[A-Za-zÑñ.'\-\s]+,\s*[A-Za-zÑñ.'\-\s]+$/.test(line)) {
     return true;
   }

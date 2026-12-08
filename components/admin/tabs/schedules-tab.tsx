@@ -289,7 +289,7 @@ export function SchedulesTab({
                 type="text"
                 value={instructor}
                 onChange={(e) => setInstructor(e.target.value)}
-                placeholder="e.g., Flores, Mavel S."
+                placeholder="e.g., Dela Cruz, Juan A."
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
               />
             </div>

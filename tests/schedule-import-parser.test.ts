@@ -78,14 +78,14 @@ function buildBulsuBsis2BG1Fixture(): PositionedTextItem[] {
       "IS 206",
       "12:00 PM - 2:00 PM",
       "BSIS 2B-G1",
-      "Flores, Mavel S.",
+      "Dela Cruz, Juan A.",
       "ONLINE CLASS",
     ]),
     ...makeCard(110, 580, [
       "IS 208",
       "5:00 PM - 7:00 PM",
       "BSIS 2B-G1",
-      "Bernaldez, Orlando R.",
+      "Dela Cruz, Juan A.",
       "ONLINE CLASS",
     ]),
 

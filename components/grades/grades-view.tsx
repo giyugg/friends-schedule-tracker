@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import {
   Database,
+  FileUp,
   GraduationCap,
   Lock,
   LockOpen,
@@ -29,6 +30,7 @@ import type {
 } from "@/lib/types";
 import { GradeReferenceDrawer } from "./grade-reference-drawer";
 import { GradeTermEditor } from "./grade-term-editor";
+import { GradesImportModal } from "./grades-import-modal";
 import {
   AddGradeTermModal,
   ConfirmDeleteTermModal,
@@ -92,6 +94,7 @@ export function GradesView({
   }, [activeTerm, draftsByTerm]);
 
   const [showAddTermModal, setShowAddTermModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
@@ -316,17 +319,31 @@ export function GradesView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setFeedback(null);
-            setShowAddTermModal(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition cursor-pointer shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          Add Semester
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback(null);
+              setShowImportModal(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+          >
+            <FileUp className="h-4 w-4 text-emerald-500" />
+            Import PDF / Image
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback(null);
+              setShowAddTermModal(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition cursor-pointer shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            Add Semester
+          </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}
@@ -362,14 +379,24 @@ export function GradesView({
             Add your first semester to start entering your subjects, units, and
             grades. Everything here is strictly private to your account.
           </p>
-          <button
-            type="button"
-            onClick={() => setShowAddTermModal(true)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Add Your First Semester
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              <FileUp className="h-4 w-4 text-emerald-500" />
+              Import Report of Grades
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddTermModal(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Add Manually
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -437,6 +464,28 @@ export function GradesView({
       <GradeReferenceDrawer />
 
       {/* Modals */}
+      <GradesImportModal
+        open={showImportModal}
+        existingTerms={sortedTerms}
+        isPending={isPending}
+        onClose={() => setShowImportModal(false)}
+        onSaved={(res) => {
+          if (res.termId) {
+            const savedTermId = res.termId;
+            setSelectedTermId(savedTermId);
+            setDraftsByTerm((prev) => {
+              const next = { ...prev };
+              delete next[savedTermId];
+              return next;
+            });
+          }
+          setFeedback({
+            type: "success",
+            text: res.message ?? "Report of Grades imported.",
+          });
+        }}
+      />
+
       <AddGradeTermModal
         open={showAddTermModal}
         isPending={isPending}
