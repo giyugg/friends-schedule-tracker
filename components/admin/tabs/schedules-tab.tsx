@@ -1,18 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   deleteScheduleEntryAction,
   saveScheduleEntryAction,
 } from "@/app/actions/admin/schedules";
 import type { ActionResult } from "@/app/actions/admin/types";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { ScheduleImportModal } from "./schedule-import-modal";
 import {
   COLOR_PRESETS,
   DAYS,
   formatTime12h,
   getEntryColorClasses,
+  inferCourseCategory,
   normalizeTime,
   resolveColorKey,
   TIME_OPTIONS,
@@ -61,6 +63,7 @@ export function SchedulesTab({
   const [colorOverride, setColorOverride] = useState<ColorKey | "">("");
   const [pendingDeleteEntry, setPendingDeleteEntry] =
     useState<ScheduleEntry | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const handleModalityChange = (next: ScheduleModality) => {
     setModality(next);
@@ -73,15 +76,8 @@ export function SchedulesTab({
 
   const handleCourseCodeChange = (next: string) => {
     setCourseCode(next);
-    const normalized = next.trim().toUpperCase();
-    if (!normalized) return;
-    if (normalized.startsWith("INTERN")) {
-      setCategory("internship");
-    } else if (normalized.startsWith("I") || normalized.startsWith("C")) {
-      setCategory("major");
-    } else {
-      setCategory("minor");
-    }
+    if (!next.trim()) return;
+    setCategory(inferCourseCategory(next));
   };
 
   const activeSchedSectionId = sections.some((s) => s.id === schedSectionId)
@@ -149,19 +145,30 @@ export function SchedulesTab({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Form Column */}
       <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 h-fit">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold text-base">
             {editingEntryId ? "Edit Class" : "Add Class"}
           </h2>
-          {editingEntryId && (
-            <button
-              type="button"
-              onClick={resetScheduleForm}
-              className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-            >
-              Cancel edit
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {editingEntryId ? (
+              <button
+                type="button"
+                onClick={resetScheduleForm}
+                className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                Cancel edit
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+              >
+                <FileUp className="h-3.5 w-3.5 text-rose-500" />
+                Import PDF / Image
+              </button>
+            )}
+          </div>
         </div>
 
         <form
@@ -506,6 +513,19 @@ export function SchedulesTab({
             if (res.ok) setPendingDeleteEntry(null);
             return res;
           });
+        }}
+      />
+
+      <ScheduleImportModal
+        open={importModalOpen}
+        sections={sections}
+        existingEntries={entries}
+        defaultSectionId={activeSchedSectionId}
+        isPending={isPending}
+        runAction={runAction}
+        onClose={() => setImportModalOpen(false)}
+        onImported={(importedSectionId) => {
+          setSchedSectionId(importedSectionId);
         }}
       />
     </div>
