@@ -41,6 +41,8 @@ async function AdminContent({
       activeSemester={bundle.activeSemester}
       sections={bundle.sections}
       entries={bundle.entries}
+      curricula={bundle.curricula}
+      curriculaMigrationRequired={bundle.curriculaMigrationRequired}
       profiles={bundle.profiles}
       visibilityGroups={bundle.visibilityGroups}
       profileRequests={requestsBundle.requests}

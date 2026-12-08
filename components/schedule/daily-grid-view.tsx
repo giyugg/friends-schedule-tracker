@@ -154,7 +154,7 @@ export function DailyGridView({
       if (entry.day_of_week !== selectedDay) continue;
       if (normalizedQuery) {
         const hay =
-          `${entry.course_code} ${entry.instructor ?? ""} ${entry.location ?? ""}`.toLowerCase();
+          `${entry.course_code} ${entry.course_name ?? ""} ${entry.instructor ?? ""} ${entry.location ?? ""}`.toLowerCase();
         if (!hay.includes(normalizedQuery)) continue;
       }
       const list = map.get(entry.section_id) ?? [];

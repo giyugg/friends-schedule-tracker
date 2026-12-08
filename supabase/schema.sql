@@ -64,6 +64,7 @@ create table if not exists public.schedule_entries (
   start_time time not null,
   end_time time not null,
   course_code text not null,
+  course_name text,
   instructor text,
   location text,
   category text not null default 'major'
@@ -736,3 +737,75 @@ create policy "Admins can delete profile requests"
   on public.profile_change_requests for delete
   to authenticated
   using (public.is_admin());
+
+
+-- 7. Program Curricula & Subjects
+-- ----------------------------------------------------------------------------
+
+create table if not exists public.program_curricula (
+  id uuid primary key default gen_random_uuid(),
+  program_code text not null unique,
+  label text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.curriculum_subjects (
+  id uuid primary key default gen_random_uuid(),
+  curriculum_id uuid not null references public.program_curricula(id) on delete cascade,
+  course_code text not null,
+  course_name text not null,
+  year_level smallint not null check (year_level between 1 and 6),
+  semester_type text not null check (semester_type in ('1st', '2nd', 'midyear')),
+  units numeric(4,2) not null default 3 check (units > 0 and units <= 30),
+  is_academic boolean not null default true,
+  specialization text,
+  default_category text not null default 'major'
+    check (default_category in ('major', 'minor', 'internship', 'other')),
+  display_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (curriculum_id, course_code)
+);
+
+create index if not exists curriculum_subjects_curriculum_order_idx
+  on public.curriculum_subjects (curriculum_id, year_level, semester_type, display_order, course_code);
+
+drop trigger if exists program_curricula_set_updated_at on public.program_curricula;
+create trigger program_curricula_set_updated_at
+  before update on public.program_curricula
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists curriculum_subjects_set_updated_at on public.curriculum_subjects;
+create trigger curriculum_subjects_set_updated_at
+  before update on public.curriculum_subjects
+  for each row execute function public.set_updated_at();
+
+alter table public.program_curricula enable row level security;
+alter table public.curriculum_subjects enable row level security;
+
+drop policy if exists "Authenticated users can view program curricula" on public.program_curricula;
+create policy "Authenticated users can view program curricula"
+  on public.program_curricula for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins can manage program curricula" on public.program_curricula;
+create policy "Admins can manage program curricula"
+  on public.program_curricula for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Authenticated users can view curriculum subjects" on public.curriculum_subjects;
+create policy "Authenticated users can view curriculum subjects"
+  on public.curriculum_subjects for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins can manage curriculum subjects" on public.curriculum_subjects;
+create policy "Admins can manage curriculum subjects"
+  on public.curriculum_subjects for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());

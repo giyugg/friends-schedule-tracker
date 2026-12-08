@@ -122,7 +122,7 @@ export const COLLEGES: readonly AcademicCollege[] = [
       {
         code: "BSIT",
         name: "Bachelor of Science in Information Technology",
-        commonSpecializations: ["DBA", "WMD", "BA"],
+        commonSpecializations: ["WMAD", "DBA", "IS"],
       },
     ],
   },
@@ -405,6 +405,22 @@ export function normalizeSpecialization(
   if (!specialization) return null;
   const normalized = specialization.trim().replace(/\s+/g, " ").toUpperCase();
   return normalized.length > 0 ? normalized : null;
+}
+
+const SPECIALIZATION_ALIASES: Record<string, string> = {
+  WMD: "WMAD",
+  WMAD: "WMAD",
+  BA: "DBA",
+  DBA: "DBA",
+  IS: "IS",
+};
+
+export function normalizeSpecializationAlias(
+  specialization: string | null | undefined
+): string | null {
+  const normalized = normalizeSpecialization(specialization);
+  if (!normalized) return null;
+  return SPECIALIZATION_ALIASES[normalized] ?? normalized;
 }
 
 export function composeSectionCode(

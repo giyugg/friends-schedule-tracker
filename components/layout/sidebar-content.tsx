@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import {
+  BookMarked,
   BookOpen,
   Building2,
   CalendarDays,
@@ -40,6 +41,7 @@ const ADMIN_TAB_ITEMS: {
 }[] = [
   { id: "schedules", label: ADMIN_TAB_LABELS.schedules, icon: BookOpen },
   { id: "sections", label: ADMIN_TAB_LABELS.sections, icon: Layers },
+  { id: "curriculum", label: ADMIN_TAB_LABELS.curriculum, icon: BookMarked },
   { id: "directory", label: ADMIN_TAB_LABELS.directory, icon: Building2 },
   { id: "accounts", label: ADMIN_TAB_LABELS.accounts, icon: Users },
   { id: "requests", label: ADMIN_TAB_LABELS.requests, icon: UserCheck },

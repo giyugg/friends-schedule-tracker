@@ -100,6 +100,11 @@ export function TodayClassesCard({
               <div className="text-base font-bold text-slate-900 dark:text-white">
                 {myLiveStatus.currentEntry.course_code}
               </div>
+              {myLiveStatus.currentEntry.course_name && (
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-200 mt-0.5">
+                  {myLiveStatus.currentEntry.course_name}
+                </div>
+              )}
               <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-rose-500" />
@@ -154,6 +159,11 @@ export function TodayClassesCard({
                     {myLiveStatus.nextEntry.modality}
                   </span>
                 </div>
+                {myLiveStatus.nextEntry.course_name && (
+                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+                    {myLiveStatus.nextEntry.course_name}
+                  </div>
+                )}
                 <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
                     {formatTime12h(myLiveStatus.nextEntry.start_time)} –{" "}
@@ -217,6 +227,12 @@ export function TodayClassesCard({
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {entry.course_code}
+                      {entry.course_name && (
+                        <span className="font-normal text-slate-500 dark:text-slate-400">
+                          {" "}
+                          · {entry.course_name}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {formatTime12h(entry.start_time)} –{" "}

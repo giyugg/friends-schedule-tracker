@@ -8,7 +8,9 @@ import {
 } from "@/app/actions/admin/schedules";
 import type { ActionResult } from "@/app/actions/admin/types";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { SubjectCombobox } from "@/components/ui/subject-combobox";
 import { ScheduleImportModal } from "./schedule-import-modal";
+import { getCurriculumForProgram } from "@/lib/curriculum-utils";
 import {
   COLOR_PRESETS,
   DAYS,
@@ -21,7 +23,9 @@ import {
 } from "@/lib/schedule-utils";
 import type {
   ColorKey,
+  CurriculumSubject,
   DayOfWeek,
+  ProgramCurriculumWithSubjects,
   ScheduleCategory,
   ScheduleEntry,
   ScheduleModality,
@@ -33,6 +37,7 @@ interface SchedulesTabProps {
   activeSemester: Semester | null;
   sections: SectionWithMembers[];
   entries: ScheduleEntry[];
+  curricula: ProgramCurriculumWithSubjects[];
   initialSectionId?: string;
   isPending: boolean;
   runAction: (fn: () => Promise<ActionResult>) => void;
@@ -42,6 +47,7 @@ export function SchedulesTab({
   activeSemester,
   sections,
   entries,
+  curricula,
   initialSectionId,
   isPending,
   runAction,
@@ -54,6 +60,7 @@ export function SchedulesTab({
   const [schedDay, setSchedDay] = useState<DayOfWeek>(1);
   const [editingEntryId, setEditingEntryId] = useState<string | undefined>();
   const [courseCode, setCourseCode] = useState("");
+  const [courseName, setCourseName] = useState("");
   const [instructor, setInstructor] = useState("");
   const [location, setLocation] = useState("ONLINE CLASS");
   const [startTime, setStartTime] = useState("07:00");
@@ -80,9 +87,25 @@ export function SchedulesTab({
     setCategory(inferCourseCategory(next));
   };
 
+  const handleSelectCurriculumSubject = (subject: CurriculumSubject) => {
+    setCourseCode(subject.course_code);
+    setCourseName(subject.course_name);
+    setCategory(subject.default_category);
+  };
+
   const activeSchedSectionId = sections.some((s) => s.id === schedSectionId)
     ? schedSectionId
     : (sections[0]?.id ?? "");
+
+  const activeSection = useMemo(
+    () => sections.find((s) => s.id === activeSchedSectionId) ?? null,
+    [sections, activeSchedSectionId]
+  );
+
+  const activeCurriculum = useMemo(
+    () => getCurriculumForProgram(curricula, activeSection?.program_code),
+    [curricula, activeSection?.program_code]
+  );
 
   const filteredEntries = useMemo(
     () =>
@@ -98,6 +121,7 @@ export function SchedulesTab({
   const resetScheduleForm = () => {
     setEditingEntryId(undefined);
     setCourseCode("");
+    setCourseName("");
     setInstructor("");
     setLocation("ONLINE CLASS");
     setStartTime("07:00");
@@ -112,6 +136,7 @@ export function SchedulesTab({
     setSchedSectionId(entry.section_id);
     setSchedDay(entry.day_of_week);
     setCourseCode(entry.course_code);
+    setCourseName(entry.course_name ?? "");
     setInstructor(entry.instructor ?? "");
     setLocation(
       entry.modality === "online" ? "ONLINE CLASS" : (entry.location ?? "")
@@ -182,6 +207,7 @@ export function SchedulesTab({
                 startTime,
                 endTime,
                 courseCode,
+                courseName,
                 instructor,
                 location,
                 category,
@@ -268,14 +294,30 @@ export function SchedulesTab({
 
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">
-              Course Code / Title
+              Course Code / Subject
+            </label>
+            <SubjectCombobox
+              curriculum={activeCurriculum}
+              programCode={activeSection?.program_code}
+              specialization={activeSection?.specialization}
+              value={courseCode}
+              onChangeValue={handleCourseCodeChange}
+              onSelectSubject={handleSelectCurriculumSubject}
+              placeholder="e.g., IS 207, IT 208*, INTERNSHIP"
+              required
+              showFallbackHint
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">
+              Subject Name (optional)
             </label>
             <input
               type="text"
-              required
-              value={courseCode}
-              onChange={(e) => handleCourseCodeChange(e.target.value)}
-              placeholder="e.g., IS 207, IT 208*, INTERNSHIP"
+              value={courseName}
+              onChange={(e) => setCourseName(e.target.value)}
+              placeholder="Auto-filled from curriculum, or type descriptive title"
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base sm:text-sm"
             />
           </div>
@@ -455,7 +497,12 @@ export function SchedulesTab({
                         {formatTime12h(entry.end_time)}
                       </span>
                     </div>
-                    <div className="text-xs opacity-90 mt-0.5 truncate">
+                    {entry.course_name && (
+                      <div className="text-xs font-medium opacity-95 mt-0.5 truncate">
+                        {entry.course_name}
+                      </div>
+                    )}
+                    <div className="text-xs opacity-85 mt-0.5 truncate">
                       {entry.instructor || "N/A"} ·{" "}
                       {entry.location || entry.modality.toUpperCase()}
                     </div>

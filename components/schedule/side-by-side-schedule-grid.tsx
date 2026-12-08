@@ -280,6 +280,11 @@ export function SideBySideScheduleGrid({
                           </span>
                         )}
                       </div>
+                      {entry.course_name && (
+                        <div className="text-xs font-medium opacity-95 mt-0.5 truncate">
+                          {entry.course_name}
+                        </div>
+                      )}
                       <div className="text-xs opacity-90 mt-1 truncate">
                         {formatMemberNames(section.members)}
                       </div>
@@ -465,6 +470,11 @@ export function SideBySideScheduleGrid({
                           key={entry.id}
                           type="button"
                           onClick={() => onSelectEntry({ entry, section })}
+                          title={
+                            entry.course_name
+                              ? `${entry.course_code} — ${entry.course_name}`
+                              : entry.course_code
+                          }
                           style={{ top: `${top}px`, height: `${height}px` }}
                           className={`absolute left-0.5 right-0.5 rounded-lg border px-1.5 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden shadow-xs hover:brightness-95 dark:hover:brightness-110 active:scale-[0.99] transition cursor-pointer ${colors.cardClass}`}
                         >
@@ -477,6 +487,11 @@ export function SideBySideScheduleGrid({
                           >
                             {entry.course_code}
                           </span>
+                          {entry.course_name && spanSlots >= 3 && (
+                            <span className="text-[10px] font-medium opacity-90 leading-tight line-clamp-1 max-w-full">
+                              {entry.course_name}
+                            </span>
+                          )}
                           {entry.instructor && spanSlots >= 2 && (
                             <span className="text-[10px] opacity-90 leading-tight line-clamp-1 max-w-full">
                               {entry.instructor}

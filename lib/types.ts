@@ -59,6 +59,7 @@ export interface ScheduleEntry {
   start_time: string; // "HH:MM:SS" or "HH:MM"
   end_time: string;   // "HH:MM:SS" or "HH:MM"
   course_code: string;
+  course_name?: string | null;
   instructor: string | null;
   location: string | null;
   category: ScheduleCategory;
@@ -167,9 +168,38 @@ export interface ProfileChangeRequestWithUser extends ProfileChangeRequest {
   reviewer_display_name: string | null;
 }
 
+export interface ProgramCurriculum {
+  id: string;
+  program_code: string;
+  label: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CurriculumSubject {
+  id: string;
+  curriculum_id: string;
+  course_code: string;
+  course_name: string;
+  year_level: number;
+  semester_type: GradeSemesterType;
+  units: number;
+  is_academic: boolean;
+  specialization: string | null;
+  default_category: ScheduleCategory;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProgramCurriculumWithSubjects extends ProgramCurriculum {
+  subjects: CurriculumSubject[];
+}
+
 export const ADMIN_TAB_IDS = [
   "schedules",
   "sections",
+  "curriculum",
   "directory",
   "accounts",
   "requests",
@@ -181,6 +211,7 @@ export type AdminTab = (typeof ADMIN_TAB_IDS)[number];
 export const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   schedules: "Schedules",
   sections: "Sections & Rosters",
+  curriculum: "Curriculum",
   directory: "Directory",
   accounts: "Accounts",
   requests: "Profile Requests",

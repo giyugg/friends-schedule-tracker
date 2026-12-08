@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import {
+  BookMarked,
   Database,
   FileUp,
   GraduationCap,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { getCurriculumForProgram } from "@/lib/curriculum-utils";
 import {
   createGradeTermAction,
   deleteGradeTermAction,
@@ -27,6 +29,7 @@ import type {
   GradeEntry,
   GradeSemesterType,
   GradeTermWithEntries,
+  ProgramCurriculumWithSubjects,
 } from "@/lib/types";
 import { GradeReferenceDrawer } from "./grade-reference-drawer";
 import { GradeTermEditor } from "./grade-term-editor";
@@ -46,13 +49,27 @@ import { HonorsSummaryCards } from "./honors-summary-cards";
 interface GradesViewProps {
   initialTerms: GradeTermWithEntries[];
   migrationRequired?: boolean;
+  curricula?: ProgramCurriculumWithSubjects[];
+  detectedProgramCode?: string | null;
+  detectedSpecialization?: string | null;
 }
 
 export function GradesView({
   initialTerms,
   migrationRequired = false,
+  curricula = [],
+  detectedProgramCode = null,
+  detectedSpecialization = null,
 }: GradesViewProps) {
   const [isPending, startTransition] = useTransition();
+  const [selectedProgramCode, setSelectedProgramCode] = useState<string>(
+    () => detectedProgramCode ?? ""
+  );
+
+  const activeCurriculum = useMemo(
+    () => getCurriculumForProgram(curricula, selectedProgramCode),
+    [curricula, selectedProgramCode]
+  );
 
   const sortedTerms = useMemo(
     () => sortGradeTerms(initialTerms),
@@ -312,6 +329,25 @@ export function GradesView({
               <ShieldCheck className="h-3.5 w-3.5" />
               Private — Only visible to you
             </span>
+            {curricula.length > 0 && (
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <BookMarked className="h-3 w-3 text-rose-500" />
+                <span className="sr-only">Curriculum Program</span>
+                <select
+                  aria-label="Curriculum Program"
+                  value={selectedProgramCode}
+                  onChange={(e) => setSelectedProgramCode(e.target.value)}
+                  className="bg-transparent outline-none cursor-pointer pr-1"
+                >
+                  <option value="">Manual subjects</option>
+                  {curricula.map((c) => (
+                    <option key={c.id} value={c.program_code}>
+                      {c.program_code} Curriculum
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Record your grades per semester, lock them when finalized, and track
@@ -448,6 +484,8 @@ export function GradesView({
               activeTerm={activeTerm}
               activeTermStats={activeTermStats}
               activeDraft={activeDraft}
+              curriculum={activeCurriculum}
+              specialization={detectedSpecialization}
               isPending={isPending}
               onRequestUnlock={() => setShowUnlockModal(true)}
               onRequestDelete={() => setShowDeleteModal(true)}

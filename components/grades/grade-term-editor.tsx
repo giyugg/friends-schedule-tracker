@@ -1,6 +1,7 @@
 "use client";
 
 import { Lock, LockOpen, Plus, Save, Trash2 } from "lucide-react";
+import { SubjectCombobox } from "@/components/ui/subject-combobox";
 import {
   formatGwa,
   formatSemesterLabel,
@@ -9,7 +10,11 @@ import {
   TRANSMUTATION_TABLE,
   type GradeStats,
 } from "@/lib/grades-utils";
-import type { GradeTermWithEntries, GradeValue } from "@/lib/types";
+import type {
+  GradeTermWithEntries,
+  GradeValue,
+  ProgramCurriculumWithSubjects,
+} from "@/lib/types";
 import {
   formatDateShort,
   gradeBadgeClasses,
@@ -20,6 +25,8 @@ interface GradeTermEditorProps {
   activeTerm: GradeTermWithEntries;
   activeTermStats: GradeStats;
   activeDraft: { rows: DraftRow[]; dirty: boolean };
+  curriculum?: ProgramCurriculumWithSubjects | null;
+  specialization?: string | null;
   isPending: boolean;
   onRequestUnlock: () => void;
   onRequestDelete: () => void;
@@ -36,6 +43,8 @@ export function GradeTermEditor({
   activeTerm,
   activeTermStats,
   activeDraft,
+  curriculum = null,
+  specialization = null,
   isPending,
   onRequestUnlock,
   onRequestDelete,
@@ -289,16 +298,25 @@ export function GradeTermEditor({
                       <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                         Course Code
                       </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. IT 201"
+                      <SubjectCombobox
+                        curriculum={curriculum}
+                        specialization={specialization}
+                        prioritizeYearLevel={activeTerm.year_level}
+                        prioritizeSemesterType={activeTerm.semester_type}
                         value={row.courseCode}
-                        onChange={(e) =>
+                        placeholder="e.g. IT 201"
+                        compact
+                        onChangeValue={(next) =>
+                          onRowChange(row.localId, { courseCode: next })
+                        }
+                        onSelectSubject={(subject) =>
                           onRowChange(row.localId, {
-                            courseCode: e.target.value,
+                            courseCode: subject.course_code,
+                            courseName: subject.course_name,
+                            units: String(subject.units),
+                            isAcademic: subject.is_academic,
                           })
                         }
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base font-medium outline-none focus:border-rose-400"
                       />
                     </div>
                     <div>
@@ -410,16 +428,25 @@ export function GradeTermEditor({
                 {activeDraft.rows.map((row) => (
                   <tr key={row.localId}>
                     <td className="px-4 py-2.5">
-                      <input
-                        type="text"
-                        placeholder="e.g. IT 201"
+                      <SubjectCombobox
+                        curriculum={curriculum}
+                        specialization={specialization}
+                        prioritizeYearLevel={activeTerm.year_level}
+                        prioritizeSemesterType={activeTerm.semester_type}
                         value={row.courseCode}
-                        onChange={(e) =>
+                        placeholder="e.g. IT 201"
+                        compact
+                        onChangeValue={(next) =>
+                          onRowChange(row.localId, { courseCode: next })
+                        }
+                        onSelectSubject={(subject) =>
                           onRowChange(row.localId, {
-                            courseCode: e.target.value,
+                            courseCode: subject.course_code,
+                            courseName: subject.course_name,
+                            units: String(subject.units),
+                            isAcademic: subject.is_academic,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium outline-none focus:border-rose-400"
                       />
                     </td>
                     <td className="px-3 py-2.5">
